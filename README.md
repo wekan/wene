@@ -14,14 +14,26 @@ Use a Workbench screen of at least 640 × 200 with an 8-pixel font.
     Stack 32768
     KanbanVB.hunk
 
-Drag a card with the left mouse button. The dark tile previews its new
-position. Release over a list to move it, or over the header to cancel.
-You can reorder cards and move them between swimlanes. All six cards fit
-in a single cell. Close the window with the Workbench close gadget.
+- Drag a card to reorder it or move it between lists and swimlanes.
+  Release over a header to cancel. Drag near an edge to scroll.
+- Click **+ Card**, **+ LIST** or **+ SWIMLANE** to add an item.
+  Click a card or header to edit its title in the bottom bar.
+- Backspace removes a character and Ctrl-U clears the title. Return or
+  **OK** saves the edit. Escape cancels it.
+- Press Delete or click **DEL**, then press Return to confirm. Only empty
+  lists and swimlanes can be removed. Keep at least one of each.
+- Resize the window from the lower right. Drag a scrollbar or click its
+  track to page through the board.
 
-WeNe saves each move to `KanbanVB.dat` in the current directory. Run one
-instance per directory. To reset, close the window and rename the data file.
-The prototype uses fixed card titles, lists and swimlanes.
+A board holds 24 cards, six lists and six swimlanes. Titles can contain
+up to 31 printable Latin-1 characters. Click a clipped title to see it in full.
+
+Run one editor per directory. Each saved change writes `KanbanVB.dat` in
+the current directory. The first edit upgrades a six-card save automatically.
+`KanbanVB.bak` holds the previous save and is read if the main file is
+missing. To reset, close the editor and move both files elsewhere.
+If saving fails, changes remain in memory. Check the disk and save again
+before closing the window.
 
 ## Try the HTTP demo
 
@@ -31,10 +43,12 @@ The separate web demo requires a working TCP/IP stack with
 Shell. The server handles one connection at a time and stays up for reloads.
 It listens only on the local machine.
 
-Run `FileVB.hunk` in the same directory to advance the Test HTTP card,
-then reload the page. `WindowVB.hunk` displays that state for five seconds.
-These three programs share `vb-demo.stage`. The drag-and-drop board uses
-its own file. Neither demo connects to a WeKan server.
+Start `KanbanVB.hunk` and `HttpVB.hunk` in the same directory. Reload the
+browser to see the last saved board. The page is read-only. A malformed
+board returns HTTP 503 until the file is repaired or restored.
+
+`FileVB.hunk` and `WindowVB.hunk` are separate examples that share
+`vb-demo.stage`. WeNe does not yet connect to a WeKan server.
 
 ## Build on the host
 
@@ -63,7 +77,7 @@ The tests map guest port 18087 to a temporary host port.
     ./build.sh test
 
 Tests run in temporary volumes on emulated 68000, 68020 and 68040 CPUs.
-They check drag and drop, cancellation, persisted order, malformed files,
+They check editing, drag and drop, resizing, scrolling, migration, bad saves,
 the console examples and repeated HTTP requests. PNG captures go to
 `dist/`. The server helper supplies listen and accept in its own Python
 process because amitools 0.11.0 lacks these calls. The Amiga binaries use
@@ -72,15 +86,16 @@ the native socket API directly.
 ### Source layout
 
 Each directory in `src/` contains a VB.NET project. The HTTP pair shares
-`Network.vb`, and the file, window and server demos share `Stage.vb`.
+`Network.vb`. The editor and server share `Board.vb`. The file and window
+demos share `Stage.vb`.
 `HelloVB` prints a greeting. `CardVB` checks twelve example permission
 combinations. `BoardVB` exercises objects, arrays, strings and garbage
 collection using a 32 KiB managed pool. The build invokes the CopperSharp
 CLI for this last program. Projects with `RemoveIntegerChecks` enabled
 omit checked integer arithmetic to avoid unsupported CIL instructions.
 
-The programs were built with .NET SDK 10.0.405 on macOS ARM64. The
+The programs were built with .NET SDK 10.0.405 on macOS ARM64. The original
 Intuition board and HTTP page have also been tried in FS-UAE on an
 emulated Amiga 1200. Physical hardware remains untested.
 
-See [CHANGELOG.md](CHANGELOG.md) and [LICENSE](LICENSE).
+See [development phases and current status](TODO.md), [CHANGELOG.md](CHANGELOG.md) and [LICENSE](LICENSE).

@@ -9,3 +9,5 @@ __pycache__/
 .DS_Store
 /KanbanVB.dat
 /vb-demo.stage
+/KanbanVB.bak
+/KanbanVB.new

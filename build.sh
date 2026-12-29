@@ -68,7 +68,7 @@ case "${1:-all}" in
         python3 tests/test.py ;;
     package)
         build_all
-        files=(README.md LICENSE CHANGELOG.md)
+        files=(README.md LICENSE CHANGELOG.md TODO.md)
         for name in "${projects[@]}"; do files+=("dist/$name.hunk"); done
         zip -j "$tmp/WeNe-Amiga.zip" "${files[@]}"
         zip "$tmp/WeNe-Amiga.zip" docs/kanban.png

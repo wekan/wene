@@ -14,28 +14,56 @@ Public Class Program
     End Function
 
 #If SERVER Then
-    Private Shared Sub Respond(peer As Integer)
+    Private Shared Function SendTitle(peer As Integer, board As APTR, id As Integer) As Boolean
+        Dim pos = Title(id)
+        Dim n = CInt(APTR.ReadUInt8(board, pos))
+        Dim start As Integer = 1
+        For j As Integer = 1 To n
+            Dim ch = APTR.ReadUInt8(board, pos + j)
+            If ch <> 38 AndAlso ch <> 60 AndAlso ch <> 62 Then Continue For
+            If Not SendAll(peer, CString.FromPointer(board.Raw + CUInt(pos + start)), j - start) Then Return False
+            Select Case ch
+                Case 38
+                    If Not SendAll(peer, "&amp;", 5) Then Return False
+                Case 60
+                    If Not SendAll(peer, "&lt;", 4) Then Return False
+                Case 62
+                    If Not SendAll(peer, "&gt;", 4) Then Return False
+            End Select
+            start = j + 1
+        Next
+        Return SendAll(peer, CString.FromPointer(board.Raw + CUInt(pos + start)), n + 1 - start)
+    End Function
+
+    Private Shared Sub Render(peer As Integer, board As APTR)
         Const nl As String = ChrW(13) & ChrW(10)
-        Const headers As String = "Connection: close" & nl & "Cache-Control: no-store" & nl & "Content-Type: text/html" & nl & nl
+        Const headers As String = "Connection: close" & nl & "Cache-Control: no-store" & nl & "Content-Type: text/html; charset=iso-8859-1" & nl & nl
         Const unavailable As String = "HTTP/1.0 503 Service Unavailable" & nl & headers & "Cannot read board"
-        Const page As String = "HTTP/1.0 200 OK" & nl & headers & "<title>Kanban</title><h1>VB.NET on Amiga</h1><p>DOING: Build GUI</p><p>DONE: Hello Amiga</p>"
-        Const todo As String = "<p>TODO: Test HTTP</p>"
-        Const doing As String = "<p>DOING: Test HTTP</p>"
-        Const done As String = "<p>DONE: Test HTTP</p>"
-        Dim stage = BoardState.Load()
-        If stage > 2 Then
+        Const page As String = "HTTP/1.0 200 OK" & nl & headers & "<title>WeNe</title><h1>WeNe</h1><table border=1 cellpadding=6><tr><th>Swimlane</th>"
+        If Not LoadBoard(board) Then
             SendAll(peer, unavailable, unavailable.Length)
             Return
         End If
         If Not SendAll(peer, page, page.Length) Then Return
-        Select Case stage
-            Case 1
-                SendAll(peer, doing, doing.Length)
-            Case 2
-                SendAll(peer, done, done.Length)
-            Case Else
-                SendAll(peer, todo, todo.Length)
-        End Select
+        For col As Integer = 0 To Axis - 1
+            If Not Available(board, Lists + col) Then Exit For
+            If Not SendAll(peer, "<th>", 4) OrElse Not SendTitle(peer, board, Lists + col) OrElse Not SendAll(peer, "</th>", 5) Then Return
+        Next
+        For lane As Integer = 0 To Axis - 1
+            If Not Available(board, Lanes + lane) Then Exit For
+            If Not SendAll(peer, "</tr><tr><th>", 13) OrElse Not SendTitle(peer, board, Lanes + lane) OrElse Not SendAll(peer, "</th>", 5) Then Return
+            For col As Integer = 0 To Axis - 1
+                If Not Available(board, Lists + col) Then Exit For
+                If Not SendAll(peer, "<td valign=top>", 15) Then Return
+                Dim cell = lane * Axis + col
+                For row As Integer = 0 To Count(board, cell) - 1
+                    Dim card = APTR.ReadUInt8(board, cell * Capacity + row)
+                    If Not SendAll(peer, "<p>", 3) OrElse Not SendTitle(peer, board, card) OrElse Not SendAll(peer, "</p>", 4) Then Return
+                Next
+                If Not SendAll(peer, "</td>", 5) Then Return
+            Next
+        Next
+        SendAll(peer, "</tr></table>", 13)
     End Sub
 #End If
 
@@ -60,7 +88,11 @@ Public Class Program
                 Return 20
             End If
             If BsdSocket.Recv(peer, buf.Raw, 512, 0) > 0 Then
-                Respond(peer)
+                Dim board = Exec.AllocMem(BufferSize, Exec.MemoryFlags.Clear)
+                If board.IsNotNull Then
+                    Render(peer, board)
+                    Exec.FreeMem(board, BufferSize)
+                End If
             End If
             BsdSocket.CloseSocket(peer)
         Loop

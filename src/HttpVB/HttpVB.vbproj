@@ -15,7 +15,7 @@
     <CopperSharpOutputFormat>hunk</CopperSharpOutputFormat>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Stage.vb" />
+    <Compile Include="../Board.vb" />
     <Compile Include="../Network.vb" />
     <PackageReference Include="CopperSharp.Sdk.Amiga" Version="1.1.0" />
   </ItemGroup>

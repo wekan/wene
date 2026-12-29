@@ -7,10 +7,24 @@ dist = root / "dist"
 if len(sys.argv) > 1:
     from amitools.vamos.lib.IntuitionLibrary import IntuitionLibrary, REG_D0
     from amitools.tools.vamos import main
+    from amitools.vamos.lib.ExecLibrary import ExecLibrary
+    from functools import wraps
+    old_wait = ExecLibrary.WaitPort
+    @wraps(old_wait)
+    def wait(self, ctx, msg_port):
+        if pending:
+            ui, window = pending.pop()
+            assert ui._resize_window(ctx, window, 420, 128)
+        return old_wait(self, ctx, msg_port)
+    pending = []
+    ExecLibrary.WaitPort = wait
     old_open = IntuitionLibrary.OpenWindow
     def opened(self, ctx):
         old_open(self, ctx)
         win = ctx.cpu.r_reg(REG_D0)
+        if events and events[0] == "small":
+            events.pop(0)
+            pending.append((self, win))
         for event in events:
             self.queue_idcmp(ctx, win, *map(int, event.split(',')))
         self.queue_idcmp(ctx, win, 512)
@@ -31,38 +45,71 @@ with tempfile.TemporaryDirectory(dir=tmp) as path:
         shot = work/'window-0001.png'
         shot.unlink(missing_ok=True)
         cmd = [sys.executable, str(Path(__file__).resolve()),str(cpu),path,*events]
-        result = subprocess.run(cmd, cwd=work, timeout=15)
+        result = subprocess.run(cmd, cwd=work, timeout=40)
         assert result.returncode == status, result.returncode
         if status == 0:
             return shot.read_bytes()
     def drag(x,y,u,v):
         return [f'8,{x},{y},104',f'16,{u},{v},0',f'8,{u},{v},232']
+    def click(x, y):
+        return [f'8,{x},{y},104', f'8,{x},{y},232']
+    def keys(*codes):
+        return [f'2097152,0,0,{code}' for code in codes]
+    def edit(x, y, text):
+        return click(x, y) + keys(21, *map(ord, text), 13)
+    def title(i):
+        start = 864 + (i-1)*32
+        data = state.read_bytes()
+        return data[start+1:start+1+data[start]]
+    def cell(i):
+        return list(state.read_bytes()[i*24:i*24+24].rstrip(bytes(1)))
+
+    backup = work/'KanbanVB.bak'
     for cpu in [68000,68020,68040]:
         state.unlink(missing_ok=True)
+        backup.unlink(missing_ok=True)
         before = run(cpu)
         assert not state.exists()
         (dist/'Kanban-before.png').write_bytes(before)
-        after = run(cpu, *drag(108,38,478,116))
+        after = run(cpu, *drag(108,52,478,116))
         (dist/'Kanban-after.png').write_bytes(after)
-        print(cpu,state.read_text(),flush=True)
-        assert state.read_text()=='200000300000400000500000600000100000'
-        saved = state.read_text()
+        saved = state.read_bytes()
+        assert len(saved) == 2016 and cell(0) == [2] and cell(8) == [1]
         reopened = run(cpu)
-        assert before != reopened and state.read_text() == saved
-        # Invalid drops, clicks in a gap, and losing focus cancel the preview.
-        assert run(cpu, *drag(460,110,40,77), *drag(100,54,480,135),
-                   '8,105,38,104','16,288,122,0','524288,0,0,0') == reopened
-        assert state.read_text() == saved
-        # Restore the original first card, then reorder in the same list.
-        run(cpu, *drag(460,110,120,38), *drag(120,38,120,64))
-        assert state.read_text() == '210000300000400000500000600000000000'
-        # Pack every card into one cell, then move the last one back out.
-        run(cpu, *drag(300,38,120,90), *drag(475,38,120,98),
-            *drag(120,110,120,98), *drag(300,110,120,98))
-        assert state.read_text() == '213456'+'0'*30, state.read_text()
-        run(cpu, *drag(120,93,305,120))
-        assert state.read_text() == '213450'+'0'*18+'600000'+'0'*6
-        state.write_text('1'*36)
-        run(cpu, status=20)
-        assert state.read_text() == '1'*36
-        print(cpu, 'reopen, cancel, reorder, stack, invalid file OK', flush=True)
+        assert before != reopened and state.read_bytes() == saved
+        assert run(cpu, *drag(460,110,40,77),
+                   '8,105,52,104','16,288,122,0','524288,0,0,0') == reopened
+        assert state.read_bytes() == saved
+        run(cpu, *drag(460,110,120,52), *drag(120,52,120,70))
+        assert cell(0) == [2,1] and not cell(8)
+        run(cpu, *drag(300,52,120,88), *drag(475,52,120,106),
+            *drag(120,136,120,120), *drag(610,60,610,72), *drag(300,136,120,120))
+        assert cell(0) == [2,1,3,4,5,6], cell(0)
+        run(cpu, *drag(610,60,610,150), *edit(120,52,'Z'))
+        assert title(5) == b'Z', title(5)
+        print(cpu, 'drag, reorder and scroll OK', flush=True)
+        legacy = b'120000300000400000500000600000000000'
+        state.write_bytes(legacy)
+        assert run(cpu) == before
+        run(cpu, *edit(120,88,'A'))
+        assert backup.read_bytes() == legacy
+        assert cell(0) == [1,2,7] and title(7) == b'A'
+        run(cpu, *edit(120,88,'B'), *edit(120,37,'C'), *edit(30,52,'D'))
+        assert [title(i) for i in [7,25,31]] == [b'B',b'C',b'D']
+        run(cpu, *click(120,88), *keys(127,13), *click(120,37), *keys(127,13))
+        assert not title(7) and cell(0) == [1,2] and title(25) == b'C'
+        run(cpu, *edit(105,20,'L'), *edit(190,20,'S'))
+        assert title(28) == b'L' and title(33) == b'S'
+        run(cpu, *click(590,153), *click(480,37), *keys(127,13),
+            *click(610,144), *click(30,110), *keys(127,13))
+        assert not title(28) and not title(33)
+        run(cpu, 'small','2,0,0,0', *drag(100,96,400,96), *edit(300,37,'X'))
+        assert title(27) == b'X'
+        saved = state.read_bytes()
+        run(cpu, *click(120,52), *keys(21,13,27))
+        assert state.read_bytes() == saved
+        for bad in (b'1'*36, saved + b'x', b'\x02'+saved[1:]):
+            state.write_bytes(bad)
+            run(cpu, status=20)
+            assert state.read_bytes() == bad
+        print(cpu, 'migration, edits, resize and invalid files OK', flush=True)
