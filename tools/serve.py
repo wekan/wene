@@ -33,7 +33,7 @@ def accept(self, ctx):
 if __name__ == '__main__':
     BsdSocketLibrary.listen = listen
     BsdSocketLibrary.accept = accept
-    volume = Path(__file__).resolve().parents[1] / "dist"
+    volume = Path(__file__).resolve().parents[1] / "dist-demos"
     sys.argv = ["vamos", "-S", "-C", "68000", "-V", "work:" + str(volume),
                 "--cwd", "work:", "work:HttpVB.hunk"]
     sys.exit(main())

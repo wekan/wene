@@ -1,5 +1,5 @@
 """Generate a private WeKan fixture through the real FerretDB Mongo protocol."""
-import os, socket, sqlite3, subprocess, sys, tempfile, time, zipfile
+import os, socket, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -63,9 +63,9 @@ def exercise(work, cpu):
     import shutil
     for name in ('ReadVB','WriteVB','WeSQLite','KanbanVB'):
         shutil.copy(root/'dist'/(name+'.hunk'),work)
-    def run(name,status=0):
+    def run(name,status=0,folder="work:"):
         proc=subprocess.run([sys.executable,'-m','amitools.tools.vamos','-S','-m','8192',
-            '-s','128','-C',str(cpu),'-V','work:'+str(work),'--cwd','work:','work:'+name+'.hunk'],
+            '-s','128','-C',str(cpu),'-V','work:'+str(work),'--cwd',folder,'work:'+name+'.hunk'],
             cwd=work,timeout=60,capture_output=True)
         assert proc.returncode==status,(name,proc.returncode,proc.stdout,proc.stderr)
         return proc.stdout
@@ -74,6 +74,16 @@ def exercise(work, cpu):
                        cwd=work,timeout=30,check=True)
     source=work/'wekan.sqlite'
     before=source.read_bytes()
+    # Launch from the parent, with only the snapshot in the working directory.
+    child=work/'2'
+    child.mkdir()
+    shutil.copy(source,child)
+    assert b'Missing Board.id' in run('ReadVB',20,'work:2')
+    assert b'Run ReadVB.hunk' in run('WriteVB',20,'work:2')
+    shutil.copy(work/'Board.id',child)
+    assert b'KanbanVB.hunk' in run('ReadVB',0,'work:2')
+    assert b'Edited.sqlite' in run('WriteVB',0,'work:2')
+    assert (child/'Edited.sqlite').exists() and not (work/'KanbanVB.dat').exists()
     help_text=run('WeSQLite',20)
     assert b'ReadVB.hunk' in help_text and b'WriteVB.hunk' in help_text
     assert not (work/'Board.map').exists()
@@ -142,9 +152,15 @@ if __name__=='__main__':
             work=Path(path)
             fixture(work)
             if cpu==68000:
-                with zipfile.ZipFile(work/'sample.zip','w',zipfile.ZIP_DEFLATED) as sample:
-                    for name in ('wekan.sqlite','Board.id'):
-                        sample.write(work/name,name)
+                sample={name:(work/name).read_bytes() for name in ('wekan.sqlite','Board.id')}
             exercise(work,cpu)
-            if cpu==68000:
-                (work/'sample.zip').replace(root/'dist/WeNe-SQLite-Sample.zip')
+    # Only seed a clean workspace. Never mix sample IDs with an existing board.
+    out=root/'dist'
+    if all(p.name in ('ReadVB.hunk','WriteVB.hunk','WeSQLite.hunk','KanbanVB.hunk','.DS_Store')
+           for p in out.iterdir()):
+        for name,data in sample.items():
+            with (out/name).open('xb') as f:
+                f.write(data)
+        print('SQLite sample ready in dist/')
+    else:
+        print('Kept existing data in dist/')

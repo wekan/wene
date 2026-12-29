@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-dist = root / "dist"
+dist = root / "dist-demos"
 tmp = root / ".tools/tmp"
 tmp.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(dir=tmp) as path:

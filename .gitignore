@@ -17,3 +17,5 @@ __pycache__/
 /WeNe.tmp
 /*.sqlite
 /*.sqlite-*
+/dist-demos/
+/packages/

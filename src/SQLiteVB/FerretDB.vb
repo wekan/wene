@@ -38,12 +38,23 @@ Partial Public Class Program
         Return True
     End Function
 
+    Private Shared Function Problem(message As CString) As Boolean
+        DOS.PutStr(message)
+        DOS.PutStr(ChrW(10) & "")
+        Return False
+    End Function
+
     Private Shared Function Worker(args As CString, size As Integer) As Boolean
+        Dim folder = DOS.GetProgramDir()
+        If Not folder.HasValue Then Return Problem("Cannot locate the program directory.")
+        Dim previous = DOS.CurrentDirRaw(folder.Value)
         Dim seg = DOS.LoadSeg("WeSQLite.hunk")
-        If Not seg.HasValue Then Return False
+        DOS.CurrentDirRaw(previous)
+        If Not seg.HasValue Then Return Problem("Cannot load WeSQLite.hunk beside ReadVB.hunk and WriteVB.hunk.")
         Dim status = DOS.RunCommand(seg.Value, 131072, APTR.FromPointer(CString.ToUInt32(args)), size)
         DOS.UnLoadSeg(seg.Value)
-        Return status = 0
+        If status <> 0 Then Return Problem("WeSQLite.hunk failed. Check the snapshot and board ID.")
+        Return True
     End Function
 
     Private Shared Function Missing(path As CString) As Boolean
@@ -55,32 +66,36 @@ Partial Public Class Program
 
     Private Shared Function Transfer(b As APTR, packet As APTR) As Boolean
 #If EXPORT_BOARD Then
-        If Missing("KanbanVB.dat") OrElse Not Missing("Edited.sqlite") Then Return False
-        If Not LoadBoard(b) Then Return False
+        If Missing("Board.map") OrElse Missing("KanbanVB.dat") Then Return Problem("Run ReadVB.hunk before export. Board.map and KanbanVB.dat are required.")
+        If Not Missing("Edited.sqlite") Then Return Problem("Move the previous Edited.sqlite before exporting again.")
+        If Not LoadBoard(b) Then Return Problem("Cannot load KanbanVB.dat.")
 #Else
         If Not Missing("KanbanVB.dat") OrElse Not Missing("KanbanVB.bak") OrElse Not Missing("KanbanVB.new") OrElse Not Missing("Board.map") Then
-            DOS.PutStr("Board files already exist. Import in a fresh directory." & ChrW(10))
-            Return False
+            Return Problem("Board files already exist. Import in a fresh directory.")
         End If
+#End If
+        If Missing("wekan.sqlite") Then Return Problem("Missing wekan.sqlite in the current directory.")
+        If Missing("Board.id") Then Return Problem("Missing Board.id. Copy it alongside wekan.sqlite.")
+#If Not EXPORT_BOARD Then
         If Not Worker("read" & ChrW(10), 5) Then Return False
 #End If
         Dim f = DOS.OpenRaw("Board.map", DOS.FileMode.OldFile)
-        If BPTR.ToUInt32(f) = 0UI Then Return False
+        If BPTR.ToUInt32(f) = 0UI Then Return Problem("Cannot open Board.map.")
         Dim n = DOS.Read(f,packet,PacketSize + 1)
         DOS.Close(f)
-        If n <> PacketSize Then Return False
+        If n <> PacketSize Then Return Problem("Invalid Board.map size.")
 #If EXPORT_BOARD Then
-        If Not ToPacket(b,packet) Then Return False
+        If Not ToPacket(b,packet) Then Return Problem("Board.map does not match KanbanVB.dat.")
         f = DOS.OpenRaw("Board.edit", DOS.FileMode.NewFile)
-        If BPTR.ToUInt32(f) = 0UI Then Return False
+        If BPTR.ToUInt32(f) = 0UI Then Return Problem("Cannot open Board.edit.")
         n = DOS.Write(f,packet,PacketSize)
         Dim closed = DOS.Close(f)
-        If n <> PacketSize OrElse closed = 0 Then Return False
+        If n <> PacketSize OrElse closed = 0 Then Return Problem("Cannot write Board.edit.")
         Return Worker("write" & ChrW(10), 6)
 #Else
         If FromPacket(b,packet) AndAlso SaveBoard(b) Then Return True
         DOS.DeleteFile("Board.map")
-        Return False
+        Return Problem("Cannot import. Check disk, board limits and Latin-1 titles.")
 #End If
     End Function
 
@@ -92,7 +107,11 @@ Partial Public Class Program
         Dim b = Exec.AllocMem(BufferSize,Exec.MemoryFlags.Clear)
         Dim packet = Exec.AllocMem(PacketSize + 1,Exec.MemoryFlags.Clear)
         Dim ok As Boolean = False
-        If b.IsNotNull AndAlso packet.IsNotNull Then ok = Transfer(b,packet)
+        If b.IsNotNull AndAlso packet.IsNotNull Then
+            ok = Transfer(b,packet)
+        Else
+            DOS.PutStr("Not enough memory for board transfer." & ChrW(10))
+        End If
         If packet.IsNotNull Then Exec.FreeMem(packet,PacketSize + 1)
         If b.IsNotNull Then Exec.FreeMem(b,BufferSize)
         If ok Then
@@ -101,8 +120,6 @@ Partial Public Class Program
 #Else
             DOS.PutStr("Imported SQLite board. Run KanbanVB.hunk, then WriteVB.hunk." & ChrW(10))
 #End If
-        Else
-            DOS.PutStr("Transfer failed. Check files, IDs, board limits and Latin-1 titles." & ChrW(10))
         End If
         Exec.CloseLibrary(d.Value)
         If ok Then Return 0

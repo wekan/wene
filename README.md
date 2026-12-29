@@ -58,8 +58,9 @@ and private data for every board. The transfer bypasses the application's
 permissions, activity log and synchronization. Never replace a live database
 with the output.
 
-1. Extract `WeNe-SQLite-Amiga.zip` into a fresh directory. Extract
-   `WeNe-SQLite-Sample.zip` there to try the synthetic two-card board.
+1. Run `./build.sh sqlite-test` and open `dist/` directly on the Amiga.
+   It contains the four executables, `Board.id` and `wekan.sqlite`.
+   No archive extraction is needed.
 2. In AmigaShell, change to that directory, run `Stack 131072` and
    `ReadVB.hunk`. It reads `Board.id` and `wekan.sqlite`, writes `Board.map`
    with the original IDs and creates `KanbanVB.dat`.
@@ -79,7 +80,11 @@ If AmigaShell reports `file is not executable` after extraction, run
 `Protect #?.hunk +e` inside the extracted program directory to restore
 the execute flag. You can also use `Protect ReadVB.hunk +e` for one file.
 
-Both VB.NET commands need `WeSQLite.hunk` in the working directory. They
+Keep `WeSQLite.hunk` beside `ReadVB.hunk` and `WriteVB.hunk`. The data files
+stay in the current directory. For example, with the programs in the parent
+directory and both `Board.id` and `wekan.sqlite` in the current directory,
+run `/ReadVB.hunk`, `/KanbanVB.hunk` and `/WriteVB.hunk` in AmigaShell.
+The two transfer commands
 use AmigaDOS 2.0+ and call the worker with a 128 KiB stack. The worker
 deserializes the entire backup into RAM. Allow memory for the database,
 its changes, SQLite and Workbench. The test uses 8 MiB of emulated RAM
@@ -88,7 +93,7 @@ for a small fixture. The input file size limit is 64 MiB.
 For a separate test backup use SQLite's backup API, then set the **copy**
 to `PRAGMA journal_mode=DELETE` and close it. Do not copy a running server's
 main file alone. Put the board's string ID on one line in `Board.id`.
-Keep all files together. Do not mix maps or DAT files between transfers.
+Keep the data files together. Do not mix maps or DAT files between transfers.
 
 The worker discovers physical tables through `_ferretdb_collections`,
 projects active objects in sort order and checks the SJSON types. It
@@ -109,14 +114,19 @@ Install the .NET 10 SDK and Bash. The first build restores CopperSharp
 
 | Command | Result |
 | --- | --- |
-| `./build.sh all` | Build all eight programs under `dist/` |
+| `./build.sh all` | Build all eight programs under `dist-demos/` |
 | `./build.sh KanbanVB` | Build just the interactive board |
 | `./build.sh HttpVB ClientVB` | Build the HTTP pair |
-| `./build.sh package` | Build and check `dist/WeNe-Amiga.zip` with zip and unzip |
-| `./build.sh sqlite` | Build `dist/WeNe-SQLite-Amiga.zip` with the optional SQLite tools |
-| `./build.sh sqlite-test` | Test both directions and generate `dist/WeNe-SQLite-Sample.zip` |
+| `./build.sh package` | Build and check `packages/WeNe-Amiga.zip` with zip and unzip |
+| `./build.sh sqlite` | Build `packages/WeNe-SQLite-Amiga.zip` with the optional SQLite tools |
+| `./build.sh sqlite-test` | Test both directions and prepare the unpacked SQLite demo in `dist/` |
 | `./build.sh test` | Build and run the emulator tests |
 | `./build.sh serve` | Run the HTTP demo locally under vamos |
+
+`dist/` is reserved for SQLite testing. It contains the four SQLite workflow
+programs. After successful tests, `sqlite-test` also places `Board.id` and
+`wekan.sqlite` there if the directory contains no other data. It leaves
+existing boards untouched. The DAT demos and HTTP server use `dist-demos/`.
 
 The script uses dotnet on PATH or a local SDK in `.tools/dotnet/`.
 It keeps its NuGet cache and temporary files under `.tools/`.
@@ -145,7 +155,7 @@ path). The test starts isolated loopback servers with disposable databases.
 Tests run in temporary volumes on emulated 68000, 68020 and 68040 CPUs.
 They check editing, drag and drop, resizing, scrolling, migration, bad saves,
 the console examples and repeated HTTP requests. PNG captures go to
-`dist/`. The server helper supplies listen and accept in its own Python
+`dist-demos/`. The server helper supplies listen and accept in its own Python
 process because amitools 0.11.0 lacks these calls. The Amiga binaries use
 the native socket API directly.
 

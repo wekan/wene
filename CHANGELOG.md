@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- Reserve `dist/` for the SQLite test board and its four executables. Keep
+  demos in `dist-demos/` and archives in `packages/`. Locate the SQLite helper
+  beside the commands and report missing input files. Thanks to xet7.
+
 - Preserve execute permissions in both Amiga ZIPs and verify them after
   extraction. Show the SQLite import and export commands when the helper
   is launched directly. Thanks to xet7.

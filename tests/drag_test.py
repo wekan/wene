@@ -3,7 +3,7 @@ import subprocess, sys, tempfile, shutil
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-dist = root / "dist"
+dist = root / "dist-demos"
 if len(sys.argv) > 1:
     from amitools.vamos.lib.IntuitionLibrary import IntuitionLibrary, REG_D0
     from amitools.tools.vamos import main
