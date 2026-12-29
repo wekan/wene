@@ -1,5 +1,10 @@
 # Upcoming WeNe release
 
+- [Use WeKan Security Core in the Amiga SQLite editor](https://github.com/wekan/wene/commit/d05ee03672274beacff2a54f2ef00020288de25b).
+  Offline title edits and moves respect normal editor list locks. Install
+  both HUNK files together and rerun the index tool on large backups.
+  The editor still assumes a trusted local operator. Thanks to xet7.
+
 - Fix "Missing SQLite result." on opening the board. Exchange the visible
   page and card details through a shared buffer during RunCommand. Replace
   both KanbanVB.hunk and WeSQLite.hunk together. Thanks to xet7.
