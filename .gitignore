@@ -11,3 +11,9 @@ __pycache__/
 /vb-demo.stage
 /KanbanVB.bak
 /KanbanVB.new
+/Board.id
+/Board.map
+/Board.edit
+/WeNe.tmp
+/*.sqlite
+/*.sqlite-*

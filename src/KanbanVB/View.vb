@@ -28,7 +28,7 @@ Partial Public Class Program
             Box(rp, 1UI, 13 + length * 8, y - 7, 2, 9)
             Graphics.SetAPen(rp, 2UI)
             Caption(rp, 278, y, "OK    ESC", 9UI)
-            If Available(b, editing) Then Caption(rp, 365, y, "DEL", 3UI)
+            If Not mapped AndAlso Available(b, editing) Then Caption(rp, 365, y, "DEL", 3UI)
             Return
         End If
         Select Case notice
@@ -40,9 +40,15 @@ Partial Public Class Program
                 Caption(rp, 10, y, "Not saved - check disk", 22UI)
             Case 4
                 Caption(rp, 10, y, "Only empty, non-final lists or lanes can go", 43UI)
+            Case 6
+                Caption(rp, 10, y, "SQLite: rename or move existing items", 37UI)
             Case 5
                 Caption(rp, 10, y, "Limit reached", 13UI)
             Case Else
+                If mapped Then
+                    Caption(rp, 10, y, "Click to edit  /  Drag to move", 30UI)
+                    Return
+                End If
                 Caption(rp, 10, y, "Click to edit  /  Drag to move  /  + Add", 40UI)
         End Select
     End Sub
@@ -77,12 +83,16 @@ Partial Public Class Program
         Box(rp, 1UI, 6, 15, wide - 12, 14)
         Graphics.SetAPen(rp, 2UI)
         Caption(rp, 12, 25, "WeNe", 4UI)
-        Caption(rp, 96, 25, "+ LIST", 6UI)
-        Caption(rp, 176, 25, "+ SWIMLANE", 10UI)
+        If mapped Then
+            Caption(rp, 96, 25, "SQLite copy", 11UI)
+        Else
+            Caption(rp, 96, 25, "+ LIST", 6UI)
+            Caption(rp, 176, 25, "+ SWIMLANE", 10UI)
+        End If
         If editing > 0 Then
             Caption(rp, 282, 25, "Ctrl-U clears", 13UI)
             If wide >= 560 Then Caption(rp, 408, 25, "Return saves", 12UI)
-        Else
+        ElseIf Not mapped Then
             Caption(rp, 282, 25, "Click + for card", 16UI)
         End If
         Box(rp, 3UI, LeftX, 30, cols * colW, 14)
@@ -124,7 +134,7 @@ Partial Public Class Program
                             Box(rp, 0UI, x + colW - 18, cy + 8, 7, 1)
                             Graphics.SetAPen(rp, fg)
                             NameAt(rp, b, APTR.ReadUInt8(b, slot), x + 8, cy + 10, (colW - 28) \ 8)
-                        ElseIf row = n AndAlso n < Capacity Then
+                        ElseIf Not mapped AndAlso row = n AndAlso n < Capacity Then
                             Graphics.SetAPen(rp, 1UI)
                             Caption(rp, x + 8, cy + 11, "+ Card", 6UI)
                         End If

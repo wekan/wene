@@ -9,7 +9,7 @@ Public Class Program
     Private Shared wide, high, cols, rows, colW, totalRows, numLists, numLanes As Integer
     Private Shared leftCol, firstRow, selected, editing, notice, scroll As Integer
     Private Shared editSlot, length, anchor, origin As Integer
-    Private Shared deleting As Boolean
+    Private Shared deleting, mapped As Boolean
 
     Private Shared Function Limit(n As Integer, maximum As Integer) As Integer
         If n < 0 Then Return 0
@@ -132,6 +132,10 @@ Public Class Program
     End Sub
 
     Private Shared Sub BeginEdit(b As APTR, id As Integer, slot As Integer)
+        If mapped AndAlso Not Available(b,id) Then
+            notice = 6
+            Return
+        End If
         editing = id
         editSlot = slot
         deleting = False
@@ -164,6 +168,11 @@ Public Class Program
             deleting = False
             editing = 0
         ElseIf code = 127 AndAlso Available(b, editing) Then
+            If mapped Then
+                notice = 6
+                editing = 0
+                Return
+            End If
             deleting = True
         ElseIf code = 8 Then
             If length > 0 Then length -= 1
@@ -208,6 +217,9 @@ Public Class Program
     Private Shared Function Draw() As Integer
         Dim board = Exec.AllocMem(BufferSize, Exec.MemoryFlags.Clear)
         If board.IsNull Then Return 20
+        Dim ids = DOS.OpenRaw("Board.map", DOS.FileMode.OldFile)
+        mapped = BPTR.ToUInt32(ids) <> 0UI
+        If mapped Then DOS.Close(ids)
         If Not LoadBoard(board) Then
             DOS.PutStr("Cannot load KanbanVB.dat" & ChrW(10))
             Exec.FreeMem(board, BufferSize)

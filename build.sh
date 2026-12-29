@@ -19,6 +19,9 @@ trap 'rm -rf "$tmp"' EXIT
 export TMPDIR="$tmp"
 
 projects=(KanbanVB HttpVB ClientVB FileVB WindowVB BoardVB HelloVB CardVB)
+if [[ ${1:-} == sqlite* || ${1:-} == ReadVB || ${1:-} == WriteVB ]]; then
+    projects+=(ReadVB WriteVB)
+fi
 build_one() {
     local name="$1" path="src/$1" target="bin/Release/net10.0/amiga-m68k"
     local project found=no
@@ -51,12 +54,13 @@ build_all() {
 if [[ $# == 0 && -t 0 ]]; then
     printf '%s\n' 'WeNe | Amiga 68000' '1) Build all' '2) Build Intuition Kanban' \
         '3) Build HTTP server and client' '4) Build and test in vamos' \
-        '5) Build Amiga ZIP' '6) Run the local HTTP demo in vamos' '0) Exit'
+        '5) Build Amiga ZIP' '6) Run the local HTTP demo in vamos' \
+        '7) Build Amiga SQLite ZIP' '8) Test SQLite with FerretDB in vamos' '0) Exit'
     read -r -p 'Selection: ' choice
     case "$choice" in
         0) exit 0 ;; 1) set -- all ;; 2) set -- KanbanVB ;;
         3) set -- HttpVB ClientVB ;; 4) set -- test ;;
-        5) set -- package ;; 6) set -- serve ;; *) exit 2 ;;
+        5) set -- package ;; 6) set -- serve ;; 7) set -- sqlite ;; 8) set -- sqlite-test ;; *) exit 2 ;;
     esac
 fi
 case "${1:-all}" in
@@ -66,19 +70,30 @@ case "${1:-all}" in
         unset PYTHONOPTIMIZE
         python3 tests/drag_test.py
         python3 tests/test.py ;;
-    package)
+    sqlite-test)
+        for name in ReadVB WriteVB KanbanVB; do build_one "$name"; done
+        bash tools/sqlite.sh
+        unset PYTHONOPTIMIZE
+        python3 tests/sqlite_test.py ;;
+    package|sqlite)
         build_all
+        archive=WeNe-Amiga.zip
         files=(README.md LICENSE CHANGELOG.md TODO.md)
         for name in "${projects[@]}"; do files+=("dist/$name.hunk"); done
-        zip -j "$tmp/WeNe-Amiga.zip" "${files[@]}"
-        zip "$tmp/WeNe-Amiga.zip" docs/kanban.png
-        unzip -tq "$tmp/WeNe-Amiga.zip"
-        mv "$tmp/WeNe-Amiga.zip" dist/ ;;
+        if [[ $1 == sqlite ]]; then
+            bash tools/sqlite.sh
+            files+=(dist/WeSQLite.hunk)
+            archive=WeNe-SQLite-Amiga.zip
+        fi
+        zip -j "$tmp/$archive" "${files[@]}"
+        zip "$tmp/$archive" docs/kanban.png
+        unzip -tq "$tmp/$archive"
+        mv "$tmp/$archive" dist/ ;;
     serve)
         build_one HttpVB
         python3 tools/serve.py ;;
     --help|-h)
-        echo "Usage: ./build.sh [all | test | package | serve | PROJECT ...]"
+        echo "Usage: ./build.sh [all | test | package | sqlite | sqlite-test | serve | PROJECT ...]"
         echo "Projects: ${projects[*]}" ;;
     *) for name in "$@"; do build_one "$name"; done ;;
 esac

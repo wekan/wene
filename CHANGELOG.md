@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- Import a small offline FerretDB SQLite board, rename items and move cards
+  in Intuition, then export a separate database. Add a native MC68000 SQLite
+  worker, build menu entries and round-trip tests. Thanks to xet7.
+
 - Create, rename and delete cards, lists and swimlanes. Resize and scroll
   the Intuition window. Support 24 cards, six lists and six swimlanes.
   Thanks to xet7.
