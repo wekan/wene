@@ -75,6 +75,7 @@ def exercise(work,cpu):
         proc=subprocess.run([sys.executable,root/'tests/drag_test.py',str(cpu),work,*events],
                             cwd=work,timeout=90,capture_output=True)
         assert proc.returncode==status,(proc.returncode,proc.stdout,proc.stderr)
+        assert (b'SQLite board ready.' in proc.stdout) == (status == 0), proc.stdout
         assert not any((work/n).exists() for n in ('Board.map','Board.edit','KanbanVB.dat',
             'Edited.sqlite','WeNe.tmp','WeNe.lock','wekan.sqlite-journal'))
         gui.lines=[line[7:] for line in proc.stdout.decode().splitlines() if line.startswith("DETAIL ")]

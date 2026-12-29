@@ -260,5 +260,4 @@ static void details(void) {
     sqlite3_finalize(flags);sqlite3_finalize(value);
     lines[0][0]=full()?limit:count;
     lines[0][1]=full();
-    if (!SetVar("WeNeLines",(STRPTR)lines,sizeof lines,LOCAL_BYTES)) fail("card lines");
 }

@@ -34,14 +34,21 @@ if len(sys.argv) > 1:
                 '--display-output', path, 'work:KanbanVB.hunk']
     sys.argv = injected
     from amitools.vamos.lib.DosLibrary import DosLibrary
-    original_set = DosLibrary.SetVar
-    def capture(self, ctx, name_ptr, buff_ptr, size, flags):
-        if ctx.mem.r_cstr(name_ptr) == 'WeNeLines':
-            data = bytes(ctx.mem.r_block(buff_ptr,size))
+    original_run = DosLibrary.RunCommand
+    @wraps(original_run)
+    def capture(self, ctx, b_addr, stack, args, length):
+        task = ctx.mem.r32(ctx.mem.r32(4)+276)
+        packet = ctx.mem.r32(task+88)
+        assert ctx.mem.r32(packet) == 0x574e4531
+        status = original_run(self,ctx,b_addr,stack,args,length)
+        if status == 0:
+            assert ctx.mem.r32(packet) == 0x574e4f4b
+        if status == 0 and ctx.mem.r8(packet+4+10) == 3:
+            data = bytes(ctx.mem.r_block(packet+4+160*128,33*128))
             for i in range(128,128*(1+data[0]),128):
                 print("DETAIL",data[i+2:i+2+data[i+1]].decode('latin1'))
-        return original_set(self,ctx,name_ptr,buff_ptr,size,flags)
-    DosLibrary.SetVar = capture
+        return status
+    DosLibrary.RunCommand = capture
     original_read = DosLibrary.Read
     bytes_read = 0
     def counted_read(self, ctx, fh_b_addr, buf_ptr, size):

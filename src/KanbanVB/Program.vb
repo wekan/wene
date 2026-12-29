@@ -306,11 +306,12 @@ Public Class Program
             Graphics.GraphicsLibraryBase = g.Value
             Intuition.IntuitionLibraryBase = ui.Value
 #If SQLITE_BOARD Then
-            packet = Exec.AllocMem(PacketSize + 1,Exec.MemoryFlags.Clear)
-            If packet.IsNotNull Then
+            exchange = Exec.AllocMem(ExchangeSize,Exec.MemoryFlags.Clear)
+            If exchange.IsNotNull Then
+                packet = APTR.FromPointer(APTR.ToUInt32(exchange)+4UI)
+                detailLines = APTR.FromPointer(APTR.ToUInt32(packet)+CUInt(PacketSize))
                 result = Draw()
-                DOS.DeleteVar("WeNePage",LocalBytes)
-                Exec.FreeMem(packet,PacketSize+1)
+                Exec.FreeMem(exchange,ExchangeSize)
             End If
 #Else
             result = Draw()

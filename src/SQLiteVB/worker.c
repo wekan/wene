@@ -4,9 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <proto/dos.h>
-#include <dos/var.h>
+#include <proto/exec.h>
 
-#define LOCAL_BYTES (GVF_LOCAL_ONLY | GVF_BINARY_VAR | GVF_DONT_NULL_TERM)
 #define DOC "_ferretdb_sjson"
 #define F(key) "json_extract(" DOC ",'$." key "')"
 #define TYPE(key) F("$s.p." key ".t")
@@ -28,7 +27,10 @@ typedef struct {
     char board[48],drag[48],padding[8];
 } Window;
 _Static_assert(sizeof(Item)==128 && sizeof(Window)==128,"VB layout");
-static struct {Window w; Item data[159];} page;
+typedef struct {Window w; Item data[159];} Page;
+typedef struct {unsigned marker; Page viewport; unsigned char rows[33][128];} Exchange;
+_Static_assert(sizeof(Exchange)==4+160*128+33*128,"VB exchange layout");
+static Page page;
 #define W page.w
 #define ITEM(i) page.data[(i)-1]
 static sqlite3 *db;
@@ -234,11 +236,12 @@ static void change(void) {
 #include "details.inc"
 
 int main(int argc,char **argv) {
-    if (argc!=2 || strcmp(argv[1],"page") ||
-        GetVar("WeNePage",(STRPTR)&page,sizeof page,LOCAL_BYTES)!=sizeof page) {
+    Exchange *exchange=FindTask(NULL)->tc_UserData;
+    if (argc!=2 || strcmp(argv[1],"page") || !exchange || exchange->marker!=0x574e4531) {
         puts("Start KanbanVB.hunk to edit the SQLite board.");
         return 20;
     }
+    page=exchange->viewport;
     if (!W.cols || W.cols>6 || !W.rows || W.rows>24 || W.top<0 || W.top>1000000) fail("viewport");
     FILE *f=fopen("Board.id","rb");
     char id[52];
@@ -264,9 +267,11 @@ int main(int argc,char **argv) {
         if (W.action) change();
         load_page();
         W.action=0;
-        if (!SetVar("WeNePage",(STRPTR)&page,sizeof page,LOCAL_BYTES)) fail("viewport result");
     }
     sql("COMMIT");
     if (sqlite3_close(db)) fail("close");
+    if (W.action==3) memcpy(exchange->rows,lines,sizeof lines);
+    else exchange->viewport=page;
+    exchange->marker=0x574e4f4b;
     return 0;
 }

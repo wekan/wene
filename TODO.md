@@ -2,7 +2,7 @@
 
 **Phase 3 is in verification.** The Intuition editor reads and updates an
 offline SQLite copy directly. Next, compare cards from a sanitized deployment
-with the same cards in Meteor 3 and test the SQLite editor in FS-UAE.
+with the same cards in Meteor 3 and test interactive edits in FS-UAE.
 
 Run `./build.sh sqlite-test` for the board and `./build.sh test` for the demos.
 See [README.md](README.md) for the controls and build instructions.
@@ -30,6 +30,8 @@ See [README.md](README.md) for the controls and build instructions.
 
 - [x] Compile SQLite 3.50.4 with JSONB support for the MC68000.
 - [x] Call the native worker from CopperSharp VB.NET using AmigaDOS RunCommand.
+- [x] Verify first paint in FS-UAE on A1200 with the internal AROS ROM and
+  8 MiB Fast RAM. Check the startup message and compare the snapshot byte for byte.
 - [x] Map board, list, swimlane and card IDs in `FerretDB.vb` and the worker.
   Convert projected strings in `SJson.vb`. Preserve the existing SJSON type
   metadata when changing titles and positions, following WeLite's shared model.

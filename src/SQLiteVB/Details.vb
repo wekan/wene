@@ -6,8 +6,6 @@ Partial Public Class Program
     Private Const LineBytes As Integer = 33 * 128
 
     Private Shared Sub CloseDetail()
-        If detailLines.IsNotNull Then Exec.FreeMem(detailLines,LineBytes+1)
-        detailLines = APTR.FromPointer(0UI)
         detailId = 0
         notice = 0
     End Sub
@@ -20,22 +18,14 @@ Partial Public Class Program
         APTR.WriteUInt8(packet,120,CByte(visible))
         APTR.WriteUInt8(packet,121,CByte(chars))
         APTR.WriteUInt8(packet,122,CByte(detailPage))
-        If DOS.SetVar("WeNePage",packet,PacketSize,LocalBytes) = 0 OrElse
-            Not Worker("page" & ChrW(10),5) OrElse
-            DOS.GetVar("WeNeLines",detailLines,LineBytes+1,LocalBytes) <> LineBytes Then
+        If Not Worker("page" & ChrW(10),5) Then
             CloseDetail()
             notice = 8
         End If
-        DOS.DeleteVar("WeNeLines",LocalBytes)
     End Sub
 
     Private Shared Sub OpenDetail(b As APTR, slot As Integer)
         selected = -1
-        detailLines = Exec.AllocMem(LineBytes+1,Exec.MemoryFlags.Clear)
-        If detailLines.IsNull Then
-            notice = 8
-            Return
-        End If
         detailId = APTR.ReadUInt8(b,slot)
         detailSlot = slot
         detailPage = 0

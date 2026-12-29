@@ -15,14 +15,23 @@ Partial Public Class Program
         Dim seg = DOS.LoadSeg("WeSQLite.hunk")
         DOS.CurrentDirRaw(previous)
         If Not seg.HasValue Then Return Problem("Cannot load WeSQLite.hunk beside KanbanVB.hunk.")
+        ' RunCommand is synchronous and uses the caller's Exec task.
+        ' ExecBase.ThisTask and Task.tc_UserData use the classic m68k ABI.
+        Dim sys = APTR.FromPointer(APTR.ReadUInt32(APTR.FromPointer(4UI),0))
+        Dim task = APTR.FromPointer(APTR.ReadUInt32(sys,276))
+        Dim previousData = APTR.ReadUInt32(task,88)
+        APTR.WriteUInt32(exchange,0,&H574E4531UI)
+        APTR.WriteUInt32(task,88,APTR.ToUInt32(exchange))
         Dim status = DOS.RunCommand(seg.Value, 131072, APTR.FromPointer(CString.ToUInt32(args)), size)
+        APTR.WriteUInt32(task,88,previousData)
         DOS.UnLoadSeg(seg.Value)
         If status <> 0 Then Return Problem("WeSQLite.hunk failed. Check the snapshot and board ID.")
+        If APTR.ReadUInt32(exchange,0) <> &H574E4F4BUI Then Return Problem("SQLite worker did not return a page.")
         Return True
     End Function
 
-    ' A process-local binary variable carries just the viewport and edit.
-    Private Const LocalBytes As UInteger = &HE00UI
+    Private Shared exchange As APTR
+    Private Const ExchangeSize As Integer = 4 + PacketSize + LineBytes
     Private Const PacketSize As Integer = 160 * 128
     Private Shared packet As APTR
     Private Shared failed As Boolean
@@ -40,9 +49,7 @@ Partial Public Class Program
         APTR.WriteUInt8(packet,8,CByte(cols))
         APTR.WriteUInt8(packet,9,CByte(rows))
         APTR.WriteUInt8(packet,10,CByte(action))
-        If DOS.SetVar("WeNePage",packet,PacketSize,LocalBytes) = 0 Then Return Problem("Cannot allocate viewport.")
         If Not Worker("page" & ChrW(10),5) Then Return False
-        If DOS.GetVar("WeNePage",packet,PacketSize+1,LocalBytes) <> PacketSize Then Return Problem("Missing SQLite result.")
         firstRow = CInt(APTR.ReadUInt32(packet,0))
         leftCol = CInt(APTR.ReadUInt32(packet,4))
         totalRows = CInt(APTR.ReadUInt32(packet,16))

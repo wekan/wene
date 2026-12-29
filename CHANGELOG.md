@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- Fix "Missing SQLite result." on opening the board. Exchange the visible
+  page and card details through a shared buffer during RunCommand. Replace
+  both KanbanVB.hunk and WeSQLite.hunk together. Thanks to xet7.
+
 - Open minicards in a paged text view following Meteor 3 board section and
   field settings. Keep dragging for moves. Thanks to xet7.
 

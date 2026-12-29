@@ -110,6 +110,12 @@ Partial Public Class Program
         Dim moved As Boolean = False
         ResizeWindow(ptr)
         Paint(rp, b)
+#If SQLITE_BOARD Then
+        If Not failed Then
+            DOS.PutStr("SQLite board ready." & ChrW(10))
+            DOS.Flush(DOS.Output())
+        End If
+#End If
         Do
 #If SQLITE_BOARD Then
             If failed Then Return

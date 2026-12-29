@@ -11,7 +11,9 @@ MC68000 HUNK executables. The Amiga runs them without a .NET installation.
 Run `./build.sh sqlite-test` on the host. Open the writable `dist/` directory
 in AmigaShell on a Workbench screen of at least 640 × 200 with an 8-pixel font.
 The directory contains `KanbanVB.hunk`, its helper `WeSQLite.hunk`,
-`Board.id` and `wekan.sqlite`. Start only the editor.
+`Board.id` and `wekan.sqlite`. Replace both HUNK files together when updating.
+Start only the editor. It prints `SQLite board ready.` after the first page
+has been drawn.
 
 ```
 Stack 131072
