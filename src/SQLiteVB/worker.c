@@ -180,7 +180,11 @@ static void apply(void) {
     save("Edited.sqlite",data,(size_t)n);
 }
 int main(int argc,char **argv) {
-    if (argc!=2 || (strcmp(argv[1],"read") && strcmp(argv[1],"write"))) return 20;
+    if (argc!=2 || (strcmp(argv[1],"read") && strcmp(argv[1],"write"))) {
+        puts("WeSQLite is a helper. Start ReadVB.hunk in a fresh directory,\n"
+             "then run KanbanVB.hunk and WriteVB.hunk.");
+        return 20;
+    }
     FILE *f=fopen("Board.id","rb");
     char id[52];
     if (!f || !fgets(id,sizeof id,f) || fgetc(f)!=EOF || fclose(f)) fail("Board.id");

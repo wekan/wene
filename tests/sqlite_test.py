@@ -68,11 +68,15 @@ def exercise(work, cpu):
             '-s','128','-C',str(cpu),'-V','work:'+str(work),'--cwd','work:','work:'+name+'.hunk'],
             cwd=work,timeout=60,capture_output=True)
         assert proc.returncode==status,(name,proc.returncode,proc.stdout,proc.stderr)
+        return proc.stdout
     def gui(*events):
         subprocess.run([sys.executable,root/'tests/drag_test.py',str(cpu),work,*events],
                        cwd=work,timeout=30,check=True)
     source=work/'wekan.sqlite'
     before=source.read_bytes()
+    help_text=run('WeSQLite',20)
+    assert b'ReadVB.hunk' in help_text and b'WriteVB.hunk' in help_text
+    assert not (work/'Board.map').exists()
     target=work/'Edited.sqlite'
     dat=work/'KanbanVB.dat'
     # Unsupported characters must never be silently replaced or truncated.
@@ -82,9 +86,9 @@ def exercise(work, cpu):
     run('ReadVB',20)
     assert not dat.exists() and not (work/'Board.map').exists()
     source.write_bytes(before)
-    run('ReadVB')
+    assert b'KanbanVB.hunk' in run('ReadVB')
     assert dat.read_bytes()[864:867]==b'\x02\xc4\xe4'
-    run('ReadVB',20)
+    assert b'fresh directory' in run('ReadVB',20)
     # In a mapped board a delete or creation could silently reassign an ID.
     gui('8,110,52,104','8,110,52,232','2097152,0,0,127','2097152,0,0,13',
         '8,110,70,104','8,110,70,232','2097152,0,0,65','2097152,0,0,13')
@@ -102,7 +106,7 @@ def exercise(work, cpu):
     run('WriteVB',20)
     assert not target.exists() and source.read_bytes()==snapshot
     source.write_bytes(before)
-    run('WriteVB')
+    assert b'Edited.sqlite' in run('WriteVB')
     assert source.read_bytes()==before
     saved=target.read_bytes()
     run('WriteVB',20)

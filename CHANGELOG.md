@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- Preserve execute permissions in both Amiga ZIPs and verify them after
+  extraction. Show the SQLite import and export commands when the helper
+  is launched directly. Thanks to xet7.
+
 - Import a small offline FerretDB SQLite board, rename items and move cards
   in Intuition, then export a separate database. Add a native MC68000 SQLite
   worker, build menu entries and round-trip tests. Thanks to xet7.

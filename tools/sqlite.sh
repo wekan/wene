@@ -37,4 +37,5 @@ if [[ ! -f "$cache/sqlite.o" || "$src/sqlite3.c" -nt "$cache/sqlite.o" ||
     mv "$TMPDIR/sqlite.o" "$cache/sqlite.o"
 fi
 m68k-amigaos-gcc "${flags[@]}" -I"$src" src/SQLiteVB/worker.c "$cache/sqlite.o" -lm -o "$TMPDIR/WeSQLite.hunk"
+chmod 755 "$TMPDIR/WeSQLite.hunk"
 mv "$TMPDIR/WeSQLite.hunk" dist/

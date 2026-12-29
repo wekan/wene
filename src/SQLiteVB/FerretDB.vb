@@ -58,7 +58,10 @@ Partial Public Class Program
         If Missing("KanbanVB.dat") OrElse Not Missing("Edited.sqlite") Then Return False
         If Not LoadBoard(b) Then Return False
 #Else
-        If Not Missing("KanbanVB.dat") OrElse Not Missing("KanbanVB.bak") OrElse Not Missing("KanbanVB.new") OrElse Not Missing("Board.map") Then Return False
+        If Not Missing("KanbanVB.dat") OrElse Not Missing("KanbanVB.bak") OrElse Not Missing("KanbanVB.new") OrElse Not Missing("Board.map") Then
+            DOS.PutStr("Board files already exist. Import in a fresh directory." & ChrW(10))
+            Return False
+        End If
         If Not Worker("read" & ChrW(10), 5) Then Return False
 #End If
         Dim f = DOS.OpenRaw("Board.map", DOS.FileMode.OldFile)
@@ -92,7 +95,15 @@ Partial Public Class Program
         If b.IsNotNull AndAlso packet.IsNotNull Then ok = Transfer(b,packet)
         If packet.IsNotNull Then Exec.FreeMem(packet,PacketSize + 1)
         If b.IsNotNull Then Exec.FreeMem(b,BufferSize)
-        If Not ok Then DOS.PutStr("Transfer failed. Check files, IDs, board limits and Latin-1 titles." & ChrW(10))
+        If ok Then
+#If EXPORT_BOARD Then
+            DOS.PutStr("Saved Edited.sqlite. The source database is unchanged." & ChrW(10))
+#Else
+            DOS.PutStr("Imported SQLite board. Run KanbanVB.hunk, then WriteVB.hunk." & ChrW(10))
+#End If
+        Else
+            DOS.PutStr("Transfer failed. Check files, IDs, board limits and Latin-1 titles." & ChrW(10))
+        End If
         Exec.CloseLibrary(d.Value)
         If ok Then Return 0
         Return 20

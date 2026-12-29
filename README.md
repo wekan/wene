@@ -70,6 +70,15 @@ with the output.
    that file with the input in a separate test environment. Move the output
    away before another export. Start each new import in a fresh directory.
 
+The editor displays **SQLite copy** after import. If you see **+ LIST**,
+you are editing a standalone DAT board. Keep the existing DAT files in
+their original folder and use a separate directory for the import.
+`WeSQLite.hunk` is a helper called by the two VB.NET programs.
+
+If AmigaShell reports `file is not executable` after extraction, run
+`Protect #?.hunk +e` inside the extracted program directory to restore
+the execute flag. You can also use `Protect ReadVB.hunk +e` for one file.
+
 Both VB.NET commands need `WeSQLite.hunk` in the working directory. They
 use AmigaDOS 2.0+ and call the worker with a 128 KiB stack. The worker
 deserializes the entire backup into RAM. Allow memory for the database,

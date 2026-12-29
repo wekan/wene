@@ -43,6 +43,8 @@ build_one() {
         dotnet publish "$path/$name.vbproj" -c Release -r amiga-m68k
         cp "$path/$target/publish/$name.hunk" "$tmp/$name.hunk"
     fi
+    # Amiga UnZip uses the Unix execute bit to set AmigaDOS protection.
+    chmod 755 "$tmp/$name.hunk"
     mv "$tmp/$name.hunk" "dist/$name.hunk"
 }
 
@@ -87,7 +89,13 @@ case "${1:-all}" in
         fi
         zip -j "$tmp/$archive" "${files[@]}"
         zip "$tmp/$archive" docs/kanban.png
-        unzip -tq "$tmp/$archive"
+        unzip -q "$tmp/$archive" -d "$tmp/unpacked"
+        for file in "${files[@]}"; do
+            if [[ $file == *.hunk && ! -x "$tmp/unpacked/${file##*/}" ]]; then
+                echo "Missing execute permission in $archive for $file" >&2
+                exit 1
+            fi
+        done
         mv "$tmp/$archive" dist/ ;;
     serve)
         build_one HttpVB
