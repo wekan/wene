@@ -6,7 +6,61 @@ MC68000 HUNK executables. The Amiga runs them without a .NET installation.
 
 ![WeNe Intuition board with Product and Release swimlanes](docs/kanban.png)
 
-## Run the Intuition board
+## Open an offline SQLite board
+
+Run `./build.sh sqlite-test` on the host. Open the writable `dist/` directory
+in AmigaShell on a Workbench screen of at least 640 × 200 with an 8-pixel font.
+The directory contains `KanbanVB.hunk`, its helper `WeSQLite.hunk`,
+`Board.id` and `wekan.sqlite`. Start only the editor.
+
+```
+Stack 131072
+KanbanVB.hunk
+```
+
+- Click a minicard to open the full card. Click Next or Prev, or use N
+  (also Space) and P. Click Board or press Escape to return.
+- Press E or Return on the open card to edit its title. Click a list or
+  swimlane heading to rename it. Return saves and Escape cancels.
+- Drag a minicard to move it. Scroll or resize to fetch another viewport.
+  Renames and drops commit immediately to **the same wekan.sqlite**.
+
+Use a private, disposable backup. There is no login, server permission
+check, activity creation or synchronization. Never open a live server file
+or share the copy with another writer. The Amiga directory lock protects
+one worker call at a time and other SQLite clients do not honor it.
+Use SQLite's backup API on the host, set the copy to
+`PRAGMA journal_mode=DELETE`, close it and put the board's string ID on
+one line in `Board.id`. WAL snapshots are refused. Writes reject triggers.
+Keep space free for a rollback journal and disk sorting.
+
+For large copies, run `python3 tools/index_board.py path/to/wekan.sqlite`
+on the host before transfer. This adds indexes to the copy for paging,
+counts and related records. Without indexes SQLite may scan entire tables.
+WeNe counts rows for scrollbars and fetches titles and IDs for at most six
+columns by 24 visible rows. Opening a card reads its document and fetches
+related records for the requested page. The cache target is 256 KiB and
+SQLite's heap limit is 2 MiB. An oversized individual document or query
+can exceed that limit. Classic AmigaDOS file offsets limit files to under
+2 GiB and vertical scrolling supports up to one million rows.
+
+The editor expects FerretDB SJSON with string IDs up to 47 bytes, explicit
+list and swimlane IDs and numeric sort values. A move needs a representable
+sort value between neighbors. Editable titles fit 31 printable Latin-1
+characters. Other titles display as `...` on the board and cannot be renamed.
+
+![Open SQLite card in the Intuition window](docs/sqlite-card.png)
+
+The text view follows Meteor 3 WeKan's card sections, board section and
+field order, hidden sections and display flags. It uses English labels,
+UTC dates and up to 256 pages. Unsupported characters appear as `?`.
+Some structured values appear as IDs or JSON. Attachments are listed by
+name. Interactive widgets, server-computed values and permission-dependent
+visibility are incomplete. Only titles and card positions can be edited.
+Refresh the checked-in defaults from the WeKan checkout with
+`node tools/card_fields.cjs ../../.. > src/SQLiteVB/fields.inc`.
+
+## Separate standalone DAT demo
 
 Extract `WeNe-Amiga.zip` to a writable directory and open it in AmigaShell.
 Use a Workbench screen of at least 640 × 200 with an 8-pixel font.
@@ -50,63 +104,6 @@ board returns HTTP 503 until the file is repaired or restored.
 `FileVB.hunk` and `WindowVB.hunk` are separate examples that share
 `vb-demo.stage`. WeNe does not yet connect to a WeKan server.
 
-## Try a FerretDB SQLite copy on Amiga
-
-This experimental transfer works offline. Use a private, writable directory
-and a trusted, disposable database backup. The database can contain accounts
-and private data for every board. The transfer bypasses the application's
-permissions, activity log and synchronization. Never replace a live database
-with the output.
-
-1. Run `./build.sh sqlite-test` and open `dist/` directly on the Amiga.
-   It contains the four executables, `Board.id` and `wekan.sqlite`.
-   No archive extraction is needed.
-2. In AmigaShell, change to that directory, run `Stack 131072` and
-   `ReadVB.hunk`. It reads `Board.id` and `wekan.sqlite`, writes `Board.map`
-   with the original IDs and creates `KanbanVB.dat`.
-3. Run `KanbanVB.hunk`. Rename a card, list or swimlane, or drag cards.
-   The presence of `Board.map` disables creation and deletion to keep IDs
-   stable. The optional HTTP view reads the same DAT file.
-4. Close the editor. Run `WriteVB.hunk` to create `Edited.sqlite`. Compare
-   that file with the input in a separate test environment. Move the output
-   away before another export. Start each new import in a fresh directory.
-
-The editor displays **SQLite copy** after import. If you see **+ LIST**,
-you are editing a standalone DAT board. Keep the existing DAT files in
-their original folder and use a separate directory for the import.
-`WeSQLite.hunk` is a helper called by the two VB.NET programs.
-
-If AmigaShell reports `file is not executable` after extraction, run
-`Protect #?.hunk +e` inside the extracted program directory to restore
-the execute flag. You can also use `Protect ReadVB.hunk +e` for one file.
-
-Keep `WeSQLite.hunk` beside `ReadVB.hunk` and `WriteVB.hunk`. The data files
-stay in the current directory. For example, with the programs in the parent
-directory and both `Board.id` and `wekan.sqlite` in the current directory,
-run `/ReadVB.hunk`, `/KanbanVB.hunk` and `/WriteVB.hunk` in AmigaShell.
-The two transfer commands
-use AmigaDOS 2.0+ and call the worker with a 128 KiB stack. The worker
-deserializes the entire backup into RAM. Allow memory for the database,
-its changes, SQLite and Workbench. The test uses 8 MiB of emulated RAM
-for a small fixture. The input file size limit is 64 MiB.
-
-For a separate test backup use SQLite's backup API, then set the **copy**
-to `PRAGMA journal_mode=DELETE` and close it. Do not copy a running server's
-main file alone. Put the board's string ID on one line in `Board.id`.
-Keep the data files together. Do not mix maps or DAT files between transfers.
-
-The worker discovers physical tables through `_ferretdb_collections`,
-projects active objects in sort order and checks the SJSON types. It
-requires string IDs up to 47 bytes, explicit list and swimlane references
-and a numeric card sort field. The DAT limits above apply. Unsupported
-titles fail the import. The worker checks the projected IDs, titles and
-positions again before export. It preserves unrelated fields and updates
-the order in affected cells using consecutive ranks starting at zero.
-It rejects databases with triggers on export. It does not update external
-attachments, maintain application-specific side tables or merge concurrent
-edits. Only test snapshots produced by the maintained FerretDB fork have
-been verified. Full WeKan, Weddy and WeLite deployments remain unverified.
-
 ## Build on the host
 
 Install the .NET 10 SDK and Bash. The first build restores CopperSharp
@@ -115,7 +112,7 @@ Install the .NET 10 SDK and Bash. The first build restores CopperSharp
 | Command | Result |
 | --- | --- |
 | `./build.sh all` | Build all eight programs under `dist-demos/` |
-| `./build.sh KanbanVB` | Build just the interactive board |
+| `./build.sh KanbanVB` | Build just the standalone DAT demo |
 | `./build.sh HttpVB ClientVB` | Build the HTTP pair |
 | `./build.sh package` | Build and check `packages/WeNe-Amiga.zip` with zip and unzip |
 | `./build.sh sqlite` | Build `packages/WeNe-SQLite-Amiga.zip` with the optional SQLite tools |
@@ -123,7 +120,7 @@ Install the .NET 10 SDK and Bash. The first build restores CopperSharp
 | `./build.sh test` | Build and run the emulator tests |
 | `./build.sh serve` | Run the HTTP demo locally under vamos |
 
-`dist/` is reserved for SQLite testing. It contains the four SQLite workflow
+`dist/` is reserved for SQLite testing. It contains the two SQLite workflow
 programs. After successful tests, `sqlite-test` also places `Board.id` and
 `wekan.sqlite` there if the directory contains no other data. It leaves
 existing boards untouched. The DAT demos and HTTP server use `dist-demos/`.
@@ -161,8 +158,10 @@ the native socket API directly.
 
 ### Source layout
 
-`src/SQLiteVB/` contains the C worker and the VB.NET sources shared by
-`ReadVB` and `WriteVB`. Other directories contain VB.NET projects. The HTTP pair shares
+`src/SQLiteVB/` builds the Intuition editor with SQLite storage using
+the shared `src/KanbanVB/` sources. The C worker uses the AmigaDOS VFS in
+`disk.c` and renders card fields in `details.inc`.
+Other directories contain VB.NET projects. The HTTP pair shares
 `Network.vb`. The editor and server share `Board.vb`. The file and window
 demos share `Stage.vb`.
 `HelloVB` prints a greeting. `CardVB` checks twelve example permission

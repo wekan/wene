@@ -30,10 +30,29 @@ if len(sys.argv) > 1:
         self.queue_idcmp(ctx, win, 512)
     IntuitionLibrary.OpenWindow = opened
     cpu, path, *events = sys.argv[1:]
-    injected = ['vamos', '-S', '-C', cpu, '-V', 'work:'+path, '--cwd', 'work:', '-g', 'png',
+    injected = ['vamos', '-S', '-m', '8192', '-s', '128', '-C', cpu, '-V', 'work:'+path, '--cwd', 'work:', '-g', 'png',
                 '--display-output', path, 'work:KanbanVB.hunk']
     sys.argv = injected
-    sys.exit(main())
+    from amitools.vamos.lib.DosLibrary import DosLibrary
+    original_set = DosLibrary.SetVar
+    def capture(self, ctx, name_ptr, buff_ptr, size, flags):
+        if ctx.mem.r_cstr(name_ptr) == 'WeNeLines':
+            data = bytes(ctx.mem.r_block(buff_ptr,size))
+            for i in range(128,128*(1+data[0]),128):
+                print("DETAIL",data[i+2:i+2+data[i+1]].decode('latin1'))
+        return original_set(self,ctx,name_ptr,buff_ptr,size,flags)
+    DosLibrary.SetVar = capture
+    original_read = DosLibrary.Read
+    bytes_read = 0
+    def counted_read(self, ctx, fh_b_addr, buf_ptr, size):
+        global bytes_read
+        n = original_read(self, ctx, fh_b_addr, buf_ptr, size)
+        bytes_read += max(n, 0)
+        return n
+    DosLibrary.Read = counted_read
+    result = main()
+    print("DOS_BYTES", bytes_read)
+    sys.exit(result)
 
 tmp = root/'.tools/tmp'
 tmp.mkdir(parents=True, exist_ok=True)

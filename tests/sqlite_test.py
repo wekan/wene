@@ -43,10 +43,14 @@ def fixture(work):
     with server(folder) as client:
         for name, docs in {
             'boards':[dict(_id='b',title='Test')],
+            'checklists':[dict(_id='cl',cardId='c',title='Release')],
+            'checklistItems':[dict(_id='ci',checklistId='cl',isFinished=True,title='Build')],
+            'card_comments':[dict(_id='cm',cardId='c',text='Ready')],
+            'users':[dict(_id='u',username='Lauri')],
             'lists':[dict(_id='todo',title='TODO'),dict(_id='done',title='DONE')],
             'swimlanes':[dict(_id='s',title='Lane')],
             'cards':[dict(_id='c',title='Ää',listId='todo',swimlaneId='s',
-                          createdAt=DateMs(1700000000000),description='日本語',
+                          requesters=['u'],createdAt=DateMs(1700000000000),description='日本語',
                           nested=[True,Long(123456789012)]),
                      dict(_id='d',title='Other',listId='done',swimlaneId='s')]
         }.items():
@@ -59,92 +63,114 @@ def fixture(work):
         dest.execute('PRAGMA journal_mode=delete')
     (work/'Board.id').write_text('b\n')
 
-def exercise(work, cpu):
+sys.path.insert(0,str(root/'tools'))
+from index_board import prepare
+
+def exercise(work,cpu):
     import shutil
-    for name in ('ReadVB','WriteVB','WeSQLite','KanbanVB'):
+    for name in ('WeSQLite','KanbanVB'):
         shutil.copy(root/'dist'/(name+'.hunk'),work)
-    def run(name,status=0,folder="work:"):
-        proc=subprocess.run([sys.executable,'-m','amitools.tools.vamos','-S','-m','8192',
-            '-s','128','-C',str(cpu),'-V','work:'+str(work),'--cwd',folder,'work:'+name+'.hunk'],
-            cwd=work,timeout=60,capture_output=True)
-        assert proc.returncode==status,(name,proc.returncode,proc.stdout,proc.stderr)
-        return proc.stdout
-    def gui(*events):
-        subprocess.run([sys.executable,root/'tests/drag_test.py',str(cpu),work,*events],
-                       cwd=work,timeout=30,check=True)
     source=work/'wekan.sqlite'
+    def gui(*events,status=0):
+        proc=subprocess.run([sys.executable,root/'tests/drag_test.py',str(cpu),work,*events],
+                            cwd=work,timeout=90,capture_output=True)
+        assert proc.returncode==status,(proc.returncode,proc.stdout,proc.stderr)
+        assert not any((work/n).exists() for n in ('Board.map','Board.edit','KanbanVB.dat',
+            'Edited.sqlite','WeNe.tmp','WeNe.lock','wekan.sqlite-journal'))
+        gui.lines=[line[7:] for line in proc.stdout.decode().splitlines() if line.startswith("DETAIL ")]
+        return int(proc.stdout.split(b'DOS_BYTES ')[-1].strip())
+    def edit(x,y,title):
+        return [f'8,{x},{y},104',f'8,{x},{y},232',
+                *(['2097152,0,0,69'] if x>=92 and y>=46 else []),
+                *(f'2097152,0,0,{n}' for n in (21,*map(ord,title),13))]
+    def drag(x,y,u,v):
+        return [f'8,{x},{y},104',f'16,{u},{v},0',f'8,{u},{v},232']
     before=source.read_bytes()
-    # Launch from the parent, with only the snapshot in the working directory.
-    child=work/'2'
-    child.mkdir()
-    shutil.copy(source,child)
-    assert b'Missing Board.id' in run('ReadVB',20,'work:2')
-    assert b'Run ReadVB.hunk' in run('WriteVB',20,'work:2')
-    shutil.copy(work/'Board.id',child)
-    assert b'KanbanVB.hunk' in run('ReadVB',0,'work:2')
-    assert b'Edited.sqlite' in run('WriteVB',0,'work:2')
-    assert (child/'Edited.sqlite').exists() and not (work/'KanbanVB.dat').exists()
-    help_text=run('WeSQLite',20)
-    assert b'ReadVB.hunk' in help_text and b'WriteVB.hunk' in help_text
-    assert not (work/'Board.map').exists()
-    target=work/'Edited.sqlite'
-    dat=work/'KanbanVB.dat'
-    # Unsupported characters must never be silently replaced or truncated.
-    with sqlite3.connect(source) as db:
-        table=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='cards'").fetchone()[0]
-        db.execute(f"""UPDATE "{table}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,'$.title','日本語')""")
-    run('ReadVB',20)
-    assert not dat.exists() and not (work/'Board.map').exists()
-    source.write_bytes(before)
-    assert b'KanbanVB.hunk' in run('ReadVB')
-    assert dat.read_bytes()[864:867]==b'\x02\xc4\xe4'
-    assert b'fresh directory' in run('ReadVB',20)
-    # In a mapped board a delete or creation could silently reassign an ID.
-    gui('8,110,52,104','8,110,52,232','2097152,0,0,127','2097152,0,0,13',
-        '8,110,70,104','8,110,70,232','2097152,0,0,65','2097152,0,0,13')
-    assert dat.read_bytes()[:2]==bytes([1,0]) and dat.read_bytes()[864:867]==b'\x02\xc4\xe4'
-    gui('8,110,52,104','8,110,52,232','2097152,0,0,21','2097152,0,0,196',
-        '2097152,0,0,65','2097152,0,0,13','8,110,52,104','16,400,72,0','8,400,72,232')
-    # The second card update conflicts only after the first one succeeds.
-    with sqlite3.connect(source) as db:
-        table=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='cards'").fetchone()[0]
-        db.execute(f"""CREATE UNIQUE INDEX fail_second ON "{table}"(
-            CASE WHEN json_extract(_ferretdb_sjson,'$._id')='d'
-             AND json_extract(_ferretdb_sjson,'$.sort')=0 THEN 'ÄA'
-             ELSE json_extract(_ferretdb_sjson,'$.title') END)""")
-    snapshot=source.read_bytes()
-    run('WriteVB',20)
-    assert not target.exists() and source.read_bytes()==snapshot
-    source.write_bytes(before)
-    assert b'Edited.sqlite' in run('WriteVB')
+    (work/'Board.id').rename(work/'missing')
+    gui(status=20)
+    (work/'missing').rename(work/'Board.id')
+    gui()
     assert source.read_bytes()==before
-    saved=target.read_bytes()
-    run('WriteVB',20)
-    assert target.read_bytes()==saved
-    folder=work/'result'
-    folder.mkdir()
-    target.rename(folder/'wekan.sqlite')
-    with sqlite3.connect(folder/'wekan.sqlite') as db:
+    click=['8,110,52,104','8,110,52,232']
+    gui(*click,'2097152,0,0,110','2097152,0,0,27')
+    assert gui.lines[:5]==['Labels','-','Stickers: -','Location: -','Date'],gui.lines
+    assert 'Assignee: -' in gui.lines
+    with sqlite3.connect(source) as db:
+        boards=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='boards'").fetchone()[0]
+        db.execute(f"""UPDATE "{boards}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,
+            '$.cardSettingsSectionOrder',jsonb('["description","date"]'),
+            '$.cardFieldOrder',jsonb('["dueDate","receivedDate"]'),
+            '$.cardSettingsHiddenOnCard',jsonb('["labels"]'),'$.allowsStartDate',0)""")
+    gui(*click)
+    assert gui.lines[:6]==['Description','???','Date','Due: -','Received: -','End: -'],gui.lines
+    assert 'Labels' not in gui.lines and 'Start: -' not in gui.lines
+    with sqlite3.connect(source) as db:
+        db.execute(f"""UPDATE "{boards}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,
+            '$.cardSettingsSectionOrder',jsonb('["checklists","comments","members","description"]'),
+            '$.allowsDescriptionText',0)""")
+    gui(*click)
+    assert gui.lines[:5]==['Checklists','Release','[x] Build','Comments','Ready'],gui.lines
+    assert 'Requested By: Lauri' in gui.lines and '???' not in gui.lines,gui.lines
+    source.write_bytes(before)
+    with sqlite3.connect(source) as db:
+        table=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='cards'").fetchone()[0]
+        db.execute(f"""CREATE UNIQUE INDEX fail_title ON "{table}"(json_extract(_ferretdb_sjson,'$.title'))""")
+    gui(*edit(110,52,'Other'))
+    with sqlite3.connect(source) as db:
+        assert db.execute(f"""SELECT json_extract(_ferretdb_sjson,'$.title') FROM "{table}" ORDER BY rowid""").fetchall()==[('Ää',),('Other',)]
+        db.execute('DROP INDEX fail_title')
+    gui(*edit(110,52,'ÄA'),*drag(110,52,400,72))
+    with sqlite3.connect(source) as db:
         assert db.execute('PRAGMA integrity_check').fetchall()==[('ok',)]
-    with server(folder) as client:
+    with server(work) as client:
         card=client.find('cards','c')[0]
-        assert card['title']=='ÄA' and card['listId']=='done' and card['sort']==1,card
+        assert card['title']=='ÄA' and card['listId']=='done' and card['sort']>1,card
         assert type(card['sort']) is float
         assert card['description']=='日本語' and type(card['createdAt']) is DateMs
         assert card['nested']==[True,123456789012] and type(card['nested'][1]) is Long
-        assert client.find('cards','d')[0]['sort']==0
         client.command({'update':'cards','updates':[{'q':{'_id':'c'},'u':{'$set':{'title':'New'}}}]})
-    with sqlite3.connect(folder/'wekan.sqlite') as src, sqlite3.connect(source) as dest:
-        src.backup(dest)
-        dest.execute('PRAGMA journal_mode=delete')
-    run('WriteVB',20)
-    assert not target.exists()
-    dat.unlink()
-    (work/'KanbanVB.bak').unlink(missing_ok=True)
-    (work/'Board.map').unlink()
-    run('ReadVB')
-    assert b'\x03New' in dat.read_bytes()
-    print(cpu,'FerretDB -> Amiga -> FerretDB -> Amiga OK',flush=True)
+    with sqlite3.connect(source) as db:
+        db.execute('PRAGMA journal_mode=delete')
+    gui('8,400,72,104','8,400,72,232','2097152,0,0,69','2097152,0,0,33','2097152,0,0,13')
+    with sqlite3.connect(source) as db:
+        assert db.execute(f"""SELECT json_extract(_ferretdb_sjson,'$.title') FROM "{table}" WHERE json_extract(_ferretdb_sjson,'$._id')='c'""").fetchone()==('New!',)
+    print(cpu,'direct updates and FerretDB round trip OK',flush=True)
+    if cpu!=68000:
+        return
+    with sqlite3.connect(source) as db:
+        # A board larger than the emulator's 8 MiB RAM. Keep the payload in
+        # offscreen records so projecting all documents would fail the I/O test.
+        for i in range(384):
+            db.execute(f"""INSERT INTO "{table}" SELECT jsonb_set(_ferretdb_sjson,
+                '$._id',?,'$.title',?,'$.sort',?,'$.listId','todo','$.description',?)
+                FROM "{table}" WHERE rowid=1""",(f'item{i}',f'Card{i}',i,'x'*32768))
+        prepare(db)
+    size=source.stat().st_size
+    assert size>8*1024*1024
+    first=gui()
+    assert first<1024*1024,(first,size)
+    # Jump to the last row, rename it and check the exact offscreen ID.
+    moved=gui(*drag(610,49,610,150),*edit(110,137,'Last'))
+    with sqlite3.connect(source) as db:
+        changed=db.execute(f"""SELECT json_extract(_ferretdb_sjson,'$._id') FROM "{table}"
+            WHERE json_extract(_ferretdb_sjson,'$.title')='Last'""").fetchall()
+        assert changed==[('item383',)],changed
+        assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
+    with sqlite3.connect(source) as db:
+        for name in ('lists','swimlanes'):
+            axis=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name=?",(name,)).fetchone()[0]
+            for i in range(10):
+                db.execute(f"""INSERT INTO "{axis}" SELECT jsonb_set(_ferretdb_sjson,
+                    '$._id',?,'$.title',?,'$.sort',?) FROM "{axis}" WHERE rowid=1""",
+                    (name+str(i),name+str(i),i+10))
+    gui(*drag(110,153,590,153),*edit(460,36,'Right'),*drag(610,49,610,150),*edit(20,120,'Bottom'))
+    with sqlite3.connect(source) as db:
+        for name,title in [('lists','Right'),('swimlanes','Bottom')]:
+            axis=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name=?",(name,)).fetchone()[0]
+            assert db.execute(f"""SELECT json_extract(_ferretdb_sjson,'$._id') FROM "{axis}"
+                WHERE json_extract(_ferretdb_sjson,'$.title')=?""",(title,)).fetchall()==[(name+'9',)]
+    assert moved<3*1024*1024,moved
+    print('Database bytes',size,'initial DOS read bytes',first,'scroll and edit run bytes',moved,flush=True)
 
 if __name__=='__main__':
     for cpu in [68000,68020,68040]:
@@ -154,10 +180,8 @@ if __name__=='__main__':
             if cpu==68000:
                 sample={name:(work/name).read_bytes() for name in ('wekan.sqlite','Board.id')}
             exercise(work,cpu)
-    # Only seed a clean workspace. Never mix sample IDs with an existing board.
     out=root/'dist'
-    if all(p.name in ('ReadVB.hunk','WriteVB.hunk','WeSQLite.hunk','KanbanVB.hunk','.DS_Store')
-           for p in out.iterdir()):
+    if all(p.name in ('WeSQLite.hunk','KanbanVB.hunk','.DS_Store') for p in out.iterdir()):
         for name,data in sample.items():
             with (out/name).open('xb') as f:
                 f.write(data)

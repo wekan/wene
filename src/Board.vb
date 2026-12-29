@@ -6,11 +6,20 @@ Imports Amiga
 Partial Public Class Program
     Private Const Capacity As Integer = 24
     Private Const Axis As Integer = 6
+#If SQLITE_BOARD Then
+    ' Up to 6 columns by 24 visible rows. Two edge lanes may be partial.
+    Private Const Slots As Integer = Capacity * Axis * 9
+    Private Const Lists As Integer = 145
+    Private Const Lanes As Integer = 151
+    Private Const DataSize As Integer = Slots + 159 * 32
+    Private Const BufferSize As UInteger = DataSize + 64
+#Else
     Private Const Slots As Integer = Capacity * Axis * Axis
     Private Const Lists As Integer = 25
     Private Const Lanes As Integer = 31
     Private Const DataSize As Integer = Slots + 36 * 32
     Private Const BufferSize As UInteger = 2080UI
+#End If
 
     Private Shared Function Title(id As Integer) As Integer
         Return Slots + (id - 1) * 32
@@ -28,6 +37,7 @@ Partial Public Class Program
         Return n
     End Function
 
+#If Not SQLITE_BOARD Then
     Private Shared Sub Label(b As APTR, id As Integer, value As CString)
         Dim p = APTR.FromPointer(CString.ToUInt32(value))
         Dim n As Integer = 0
@@ -136,4 +146,5 @@ Partial Public Class Program
         End If
         Return DOS.Rename("KanbanVB.new", "KanbanVB.dat") <> 0
     End Function
+#End If
 End Class

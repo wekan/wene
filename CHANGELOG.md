@@ -1,6 +1,13 @@
 # Upcoming WeNe release
 
-- Reserve `dist/` for the SQLite test board and its four executables. Keep
+- Open minicards in a paged text view following Meteor 3 board section and
+  field settings. Keep dragging for moves. Thanks to xet7.
+
+- Read the viewport from disk and commit title and position changes directly
+  to an offline SQLite snapshot. Replace ReadVB and WriteVB with one editor
+  and test a database larger than emulated RAM. Thanks to xet7.
+
+- Reserve `dist/` for the SQLite test board and its two executables. Keep
   demos in `dist-demos/` and archives in `packages/`. Locate the SQLite helper
   beside the commands and report missing input files. Thanks to xet7.
 

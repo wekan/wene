@@ -30,12 +30,12 @@ if [[ ! -f "$src/sqlite3.c" || ! -f "$src/sqlite3.h" ]]; then
     unzip -oq "$cache/sql.zip" -d "$cache"
 fi
 flags=(-m68000 -Os -DSQLITE_THREADSAFE=0 -DSQLITE_OS_OTHER=1 -DSQLITE_OMIT_LOAD_EXTENSION
-       -DSQLITE_OMIT_WAL -DSQLITE_OMIT_LOCALTIME -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_TEMP_STORE=3)
+       -DSQLITE_OMIT_WAL -DSQLITE_OMIT_LOCALTIME -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_TEMP_STORE=1 -DSQLITE_DEFAULT_CACHE_SIZE=-256 -DSQLITE_OMIT_DESERIALIZE)
 if [[ ! -f "$cache/sqlite.o" || "$src/sqlite3.c" -nt "$cache/sqlite.o" ||
       "$0" -nt "$cache/sqlite.o" || "$(command -v m68k-amigaos-gcc)" -nt "$cache/sqlite.o" ]]; then
     m68k-amigaos-gcc "${flags[@]}" -c "$src/sqlite3.c" -o "$TMPDIR/sqlite.o"
     mv "$TMPDIR/sqlite.o" "$cache/sqlite.o"
 fi
-m68k-amigaos-gcc "${flags[@]}" -I"$src" src/SQLiteVB/worker.c "$cache/sqlite.o" -lm -o "$TMPDIR/WeSQLite.hunk"
+m68k-amigaos-gcc "${flags[@]}" -I"$src" src/SQLiteVB/worker.c src/SQLiteVB/disk.c "$cache/sqlite.o" -lm -o "$TMPDIR/WeSQLite.hunk"
 chmod 755 "$TMPDIR/WeSQLite.hunk"
 mv "$TMPDIR/WeSQLite.hunk" dist/

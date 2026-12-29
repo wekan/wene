@@ -18,15 +18,22 @@ Public Class Program
     End Function
 
     Private Shared Function LaneRows(b As APTR, lane As Integer) As Integer
+#If SQLITE_BOARD Then
+        Return APTR.ReadUInt8(packet,(Lanes+lane)*128+115)
+#Else
         Dim size As Integer = 3
         For c As Integer = 0 To numLists - 1
             Dim wanted = Count(b, lane * Axis + c) + 1
             If wanted > size Then size = wanted
         Next
         Return size
+#End If
     End Function
 
     Private Shared Sub Layout(b As APTR)
+#If SQLITE_BOARD Then
+        If Not Refresh(b,0) Then failed = True
+#Else
         numLists = 0
         numLanes = 0
         While numLists < Axis AndAlso Available(b, Lists + numLists)
@@ -44,7 +51,24 @@ Public Class Program
         colW = (wide - 110) \ cols
         leftCol = Limit(leftCol, Limit(numLists - cols, Axis))
         firstRow = Limit(firstRow, Limit(totalRows - rows, Slots))
+#End If
     End Sub
+
+    Private Shared Function ViewRow() As Integer
+#If SQLITE_BOARD Then
+        Return 0
+#Else
+        Return firstRow
+#End If
+    End Function
+
+    Private Shared Function ViewCol() As Integer
+#If SQLITE_BOARD Then
+        Return 0
+#Else
+        Return leftCol
+#End If
+    End Function
 
     Private Shared Function LaneAt(b As APTR, row As Integer) As Integer
         For i As Integer = 0 To numLanes - 1
@@ -56,13 +80,13 @@ Public Class Program
 
     Private Shared Function Target(b As APTR, x As Integer, y As Integer, src As Integer) As Integer
         If x < LeftX OrElse y < TopY OrElse x >= LeftX + colW * cols OrElse y >= TopY + Pitch * rows Then Return -1
-        Dim row = firstRow + (y - TopY) \ Pitch
+        Dim row = ViewRow() + (y - TopY) \ Pitch
         Dim lane = LaneAt(b, row)
         If lane < 0 Then Return -1
         For i As Integer = 0 To lane - 1
             row -= LaneRows(b, i)
         Next
-        Dim cell = lane * Axis + leftCol + (x - LeftX) \ colW
+        Dim cell = lane * Axis + ViewCol() + (x - LeftX) \ colW
         Dim n = Count(b, cell)
         If src >= 0 AndAlso src \ Capacity = cell Then n -= 1
         If row > n Then row = n
@@ -132,6 +156,12 @@ Public Class Program
     End Sub
 
     Private Shared Sub BeginEdit(b As APTR, id As Integer, slot As Integer)
+#If SQLITE_BOARD Then
+        If APTR.ReadUInt8(packet,id*128+120) <> 0 Then
+            notice = 7
+            Return
+        End If
+#End If
         If mapped AndAlso Not Available(b,id) Then
             notice = 6
             Return
@@ -145,7 +175,11 @@ Public Class Program
 
     Private Shared Sub Commit(b As APTR)
         notice = 2
+#If SQLITE_BOARD Then
+        StoreChange(b, -1)
+#Else
         If Not SaveBoard(b) Then notice = 3
+#End If
         selected = -1
         editing = 0
     End Sub
@@ -217,14 +251,15 @@ Public Class Program
     Private Shared Function Draw() As Integer
         Dim board = Exec.AllocMem(BufferSize, Exec.MemoryFlags.Clear)
         If board.IsNull Then Return 20
-        Dim ids = DOS.OpenRaw("Board.map", DOS.FileMode.OldFile)
-        mapped = BPTR.ToUInt32(ids) <> 0UI
-        If mapped Then DOS.Close(ids)
+#If SQLITE_BOARD Then
+        mapped = True
+#Else
         If Not LoadBoard(board) Then
             DOS.PutStr("Cannot load KanbanVB.dat" & ChrW(10))
             Exec.FreeMem(board, BufferSize)
             Return 20
         End If
+#End If
         Dim nw = Exec.AllocMem(48UI, Exec.MemoryFlags.Clear)
         If nw.IsNull Then
             Exec.FreeMem(board, BufferSize)
@@ -249,6 +284,10 @@ Public Class Program
         If win <> 0UI Then
             Events(win, board)
             Intuition.CloseWindow(win)
+#If SQLITE_BOARD Then
+            If detailId > 0 Then CloseDetail()
+            If failed Then win = 0UI
+#End If
         End If
         Exec.FreeMem(board, BufferSize)
         If win = 0UI Then Return 20
@@ -266,7 +305,16 @@ Public Class Program
         If g.HasValue AndAlso ui.HasValue Then
             Graphics.GraphicsLibraryBase = g.Value
             Intuition.IntuitionLibraryBase = ui.Value
+#If SQLITE_BOARD Then
+            packet = Exec.AllocMem(PacketSize + 1,Exec.MemoryFlags.Clear)
+            If packet.IsNotNull Then
+                result = Draw()
+                DOS.DeleteVar("WeNePage",LocalBytes)
+                Exec.FreeMem(packet,PacketSize+1)
+            End If
+#Else
             result = Draw()
+#End If
         End If
         If ui.HasValue Then Exec.CloseLibrary(ui.Value)
         If g.HasValue Then Exec.CloseLibrary(g.Value)

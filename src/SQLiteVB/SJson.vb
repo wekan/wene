@@ -1,7 +1,7 @@
 Imports Amiga
 
 ' Only existing typed string fields are editable. SQLite verifies the SJSON
-' type tags before projection. Keep the original BSON schema and IDs intact.
+' type tags before saving. Keep the original BSON schema and IDs intact.
 Partial Public Class Program
     Private Shared Function DecodeTitle(b As APTR, packet As APTR, id As Integer) As Boolean
         Dim p = id * 128
@@ -20,6 +20,7 @@ Partial Public Class Program
                 If tail < 128 OrElse tail > 191 Then Return False
                 ch = (ch - 194) * 64 + tail
             End If
+            If ch < 32 OrElse (ch >= 127 AndAlso ch < 160) Then Return False
             n += 1
             APTR.WriteUInt8(b, Title(id) + n, CByte(ch))
         Next

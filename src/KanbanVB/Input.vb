@@ -72,14 +72,14 @@ Partial Public Class Program
                 End If
             End If
         ElseIf y >= 30 AndAlso y < TopY Then
-            If x >= LeftX AndAlso x < LeftX + cols * colW Then BeginEdit(b, Lists + leftCol + (x - LeftX) \ colW, -1)
+            If x >= LeftX AndAlso x < LeftX + cols * colW Then BeginEdit(b, Lists + ViewCol() + (x - LeftX) \ colW, -1)
         ElseIf y >= high - 34 AndAlso y < high - 25 AndAlso x >= LeftX AndAlso x < LeftX + cols * colW Then
             BeginScroll(1, x - LeftX, cols * colW, cols, numLists, leftCol)
         ElseIf y >= TopY AndAlso y < TopY + rows * Pitch Then
             If x >= wide - 17 Then
                 BeginScroll(2, y - TopY, rows * Pitch, rows, totalRows, firstRow)
             ElseIf x < LeftX Then
-                Dim lane = LaneAt(b, firstRow + (y - TopY) \ Pitch)
+                Dim lane = LaneAt(b, ViewRow() + (y - TopY) \ Pitch)
                 If lane >= 0 Then BeginEdit(b, Lanes + lane, -1)
             Else
                 Dim slot = Target(b, x, y, -1)
@@ -111,15 +111,53 @@ Partial Public Class Program
         ResizeWindow(ptr)
         Paint(rp, b)
         Do
+#If SQLITE_BOARD Then
+            If failed Then Return
+#End If
             Exec.WaitPort(port)
             Dim msg = Exec.GetMsg(port)
             While msg.IsNotNull
+#If SQLITE_BOARD Then
+                If failed Then
+                    Exec.ReplyMsg(msg)
+                    Return
+                End If
+#End If
                 Dim kind = APTR.ReadUInt32(msg, 20)
                 Dim code = APTR.ReadUInt16(msg, 24)
                 Dim x = CInt(CShort(APTR.ReadUInt16(msg, 32)))
                 Dim y = CInt(CShort(APTR.ReadUInt16(msg, 34)))
                 Exec.ReplyMsg(msg)
                 If kind = &H200UI Then Return
+#If SQLITE_BOARD Then
+                If detailId > 0 Then
+                    If kind = 2UI Then
+                        CloseDetail()
+                        ResizeWindow(ptr)
+                    ElseIf kind = &H200000UI Then
+                        DetailKey(b,code)
+                    ElseIf kind = 8UI AndAlso code = &H68 Then
+                        If y >= 15 AndAlso y < 30 Then
+                            If x < 90 Then
+                                DetailKey(b,27)
+                            Else
+                                DetailKey(b,13)
+                            End If
+                        ElseIf y >= high-25 AndAlso y < high-10 Then
+                            If x < 116 Then
+                                DetailKey(b,80)
+                            ElseIf x >= wide-110 Then
+                                DetailKey(b,78)
+                            Else
+                                DetailKey(b,27)
+                            End If
+                        End If
+                    End If
+                    If kind <> 16UI Then Paint(rp,b)
+                    msg = Exec.GetMsg(port)
+                    Continue While
+                End If
+#End If
                 If kind = 2UI OrElse kind = &H80000UI Then
                     src = -1
                     notice = 0
@@ -134,6 +172,9 @@ Partial Public Class Program
                     End If
                 ElseIf kind = 8UI AndAlso code = &H68 Then
                     src = Press(b, x, y)
+#If SQLITE_BOARD Then
+                    If src >= 0 Then CopyBytes(packet,72,CInt(APTR.ReadUInt8(b,src))*128+64,48)
+#End If
                     prev = src
                     moved = False
                     Paint(rp, b)
@@ -146,14 +187,22 @@ Partial Public Class Program
                     If y >= TopY + rows * Pitch AndAlso firstRow + rows < totalRows Then firstRow += 1
                     If x < LeftX AndAlso leftCol > 0 Then leftCol -= 1
                     If x >= wide - 17 AndAlso leftCol + cols < numLists Then leftCol += 1
+#If SQLITE_BOARD Then
+                    ' Page slots are reused. Keep the original document ID in the header.
+                    If oldLeft <> leftCol OrElse oldTop <> firstRow Then src = Slots
+#End If
                     Dim dst = Target(b, x, y, src)
                     If dst <> prev OrElse dst < 0 Then
                         moved = True
                         selected = dst
+#If Not SQLITE_BOARD Then
                         If dst >= 0 AndAlso dst <> src Then MoveCard(b, src, dst)
+#End If
                         Paint(rp, b)
+#If Not SQLITE_BOARD Then
                         If dst >= 0 AndAlso dst <> src Then MoveCard(b, dst, src)
                         Layout(b)
+#End If
                         prev = dst
                     End If
                 ElseIf kind = 8UI AndAlso code = &HE8 Then
@@ -166,10 +215,18 @@ Partial Public Class Program
                         selected = -1
                         notice = 0
                         If dest >= 0 AndAlso dest <> src Then
+#If SQLITE_BOARD Then
+                            StoreChange(b,dest)
+#Else
                             MoveCard(b, src, dest)
                             Commit(b)
+#End If
                         ElseIf dest = src AndAlso Not moved Then
+#If SQLITE_BOARD Then
+                            OpenDetail(b,src)
+#Else
                             BeginEdit(b, APTR.ReadUInt8(b, src), src)
+#End If
                         End If
                         src = -1
                         Paint(rp, b)

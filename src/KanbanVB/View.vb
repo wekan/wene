@@ -35,18 +35,26 @@ Partial Public Class Program
             Case 1
                 Caption(rp, 10, y, "Drop on a row or outside to cancel", 34UI)
             Case 2
+#If SQLITE_BOARD Then
+                Caption(rp, 10, y, "Saved to wekan.sqlite", 21UI)
+#Else
                 Caption(rp, 10, y, "Saved to KanbanVB.dat", 21UI)
+#End If
             Case 3
                 Caption(rp, 10, y, "Not saved - check disk", 22UI)
             Case 4
                 Caption(rp, 10, y, "Only empty, non-final lists or lanes can go", 43UI)
+            Case 8
+                Caption(rp, 10, y, "Cannot open card", 16UI)
+            Case 7
+                Caption(rp, 10, y, "Title outside 31-char Latin-1 limit", 35UI)
             Case 6
                 Caption(rp, 10, y, "SQLite: rename or move existing items", 37UI)
             Case 5
                 Caption(rp, 10, y, "Limit reached", 13UI)
             Case Else
                 If mapped Then
-                    Caption(rp, 10, y, "Click to edit  /  Drag to move", 30UI)
+                    Caption(rp, 10, y, "Click to open  /  Drag to move", 30UI)
                     Return
                 End If
                 Caption(rp, 10, y, "Click to edit  /  Drag to move  /  + Add", 40UI)
@@ -77,14 +85,23 @@ Partial Public Class Program
     End Sub
 
     Private Shared Sub Paint(rp As UInteger, b As APTR)
+#If SQLITE_BOARD Then
+        If detailId > 0 Then
+            DrawDetail(rp,b)
+            Return
+        End If
+#End If
         Layout(b)
+#If SQLITE_BOARD Then
+        If failed Then Return
+#End If
         Graphics.SetDrMd(rp, 0UI)
         Box(rp, 0UI, 5, 14, wide - 10, high - 25)
         Box(rp, 1UI, 6, 15, wide - 12, 14)
         Graphics.SetAPen(rp, 2UI)
         Caption(rp, 12, 25, "WeNe", 4UI)
         If mapped Then
-            Caption(rp, 96, 25, "SQLite copy", 11UI)
+            Caption(rp, 96, 25, "SQLite", 6UI)
         Else
             Caption(rp, 96, 25, "+ LIST", 6UI)
             Caption(rp, 176, 25, "+ SWIMLANE", 10UI)
@@ -100,9 +117,9 @@ Partial Public Class Program
         Caption(rp, 10, 40, "SWIMLANE", 8UI)
         For col As Integer = 0 To cols - 1
             Dim x = LeftX + col * colW
-            NameAt(rp, b, Lists + leftCol + col, x + 6, 40, (colW - 12) \ 8)
+            NameAt(rp, b, Lists + ViewCol() + col, x + 6, 40, (colW - 12) \ 8)
         Next
-        Dim start As Integer = -firstRow
+        Dim start As Integer = -ViewRow()
         For lane As Integer = 0 To numLanes - 1
             Dim lines = LaneRows(b, lane)
             Dim top = Limit(start, rows)
@@ -114,7 +131,7 @@ Partial Public Class Program
                 NameAt(rp, b, Lanes + lane, 10, y + 11, 9)
                 For col As Integer = 0 To cols - 1
                     Dim x = LeftX + col * colW
-                    Dim cell = lane * Axis + leftCol + col
+                    Dim cell = lane * Axis + ViewCol() + col
                     Dim n = Count(b, cell)
                     For line As Integer = top To bottom - 1
                         Dim row = line - start

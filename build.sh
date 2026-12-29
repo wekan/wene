@@ -22,8 +22,9 @@ projects=(KanbanVB HttpVB ClientVB FileVB WindowVB BoardVB HelloVB CardVB)
 
 build_one() {
     local name="$1" path="src/$1" target="bin/Release/net10.0/amiga-m68k"
+    if [[ $name == KanbanVB && $out == dist ]]; then path=src/SQLiteVB; fi
     local project found=no
-    for project in "${projects[@]}" ReadVB WriteVB; do
+    for project in "${projects[@]}"; do
         if [[ "$name" == "$project" ]]; then found=yes; break; fi
     done
     if [[ "$found" != yes ]]; then
@@ -38,13 +39,12 @@ build_one() {
             --platform amiga --cpu 68000 --format hunk --runtime application \
             --memory managed-pool --heap-size 32768 --output "$tmp/$name.hunk"
     else
-        dotnet publish "$path/$name.vbproj" -c Release -r amiga-m68k
-        cp "$path/$target/publish/$name.hunk" "$tmp/$name.hunk"
+        dotnet publish "$path/${path##*/}.vbproj" -c Release -r amiga-m68k
+        cp "$path/$target/publish/${path##*/}.hunk" "$tmp/$name.hunk"
     fi
     # Amiga UnZip uses the Unix execute bit to set AmigaDOS protection.
     chmod 755 "$tmp/$name.hunk"
     local destination="$out"
-    if [[ $name == ReadVB || $name == WriteVB ]]; then destination=dist; fi
     mkdir -p "$destination"
     mv "$tmp/$name.hunk" "$destination/$name.hunk"
 }
@@ -69,7 +69,14 @@ fi
 out=dist-demos
 if [[ ${1:-} == sqlite || ${1:-} == sqlite-test ]]; then
     out=dist
-    projects=(KanbanVB ReadVB WriteVB)
+    projects=(KanbanVB)
+    # Retire old import/export programs without touching snapshots or edits.
+    for old in dist/ReadVB.hunk dist/WriteVB.hunk; do
+        if [[ -f $old ]]; then
+            mkdir -p .tools/legacy
+            mv "$old" .tools/legacy/
+        fi
+    done
 fi
 case "${1:-all}" in
     all) build_all ;;
@@ -95,7 +102,7 @@ case "${1:-all}" in
             archive=WeNe-SQLite-Amiga.zip
         fi
         zip -j "$tmp/$archive" "${files[@]}"
-        zip "$tmp/$archive" docs/kanban.png
+        zip "$tmp/$archive" docs/kanban.png docs/sqlite-card.png
         unzip -q "$tmp/$archive" -d "$tmp/unpacked"
         for file in "${files[@]}"; do
             if [[ $file == *.hunk && ! -x "$tmp/unpacked/${file##*/}" ]]; then
@@ -109,6 +116,6 @@ case "${1:-all}" in
         python3 tools/serve.py ;;
     --help|-h)
         echo "Usage: ./build.sh [all | test | package | sqlite | sqlite-test | serve | PROJECT ...]"
-        echo "Projects: ${projects[*]} ReadVB WriteVB" ;;
+        echo "Projects: ${projects[*]}" ;;
     *) for name in "$@"; do build_one "$name"; done ;;
 esac
