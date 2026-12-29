@@ -15,6 +15,7 @@
     <CopperSharpOutputFormat>hunk</CopperSharpOutputFormat>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../SecurityCore.vb" />
     <Compile Include="../Board.vb" />
     <Compile Include="../KanbanVB/*.vb" />
     <PackageReference Include="CopperSharp.Sdk.Amiga" Version="1.1.0" />

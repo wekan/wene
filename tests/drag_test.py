@@ -30,6 +30,9 @@ if len(sys.argv) > 1:
         self.queue_idcmp(ctx, win, 512)
     IntuitionLibrary.OpenWindow = opened
     cpu, path, *events = sys.argv[1:]
+    stale = events[:1] == ['stale']
+    if stale:
+        events.pop(0)
     injected = ['vamos', '-S', '-m', '8192', '-s', '128', '-C', cpu, '-V', 'work:'+path, '--cwd', 'work:', '-g', 'png',
                 '--display-output', path, 'work:KanbanVB.hunk']
     sys.argv = injected
@@ -40,9 +43,16 @@ if len(sys.argv) > 1:
         task = ctx.mem.r32(ctx.mem.r32(4)+276)
         packet = ctx.mem.r32(task+88)
         assert ctx.mem.r32(packet) == 0x574e4531
+        action = ctx.mem.r8(packet+4+10)
         status = original_run(self,ctx,b_addr,stack,args,length)
         if status == 0:
             assert ctx.mem.r32(packet) == 0x574e4f4b
+        if action in (1, 2):
+            print('WRITE_STATUS', status)
+        if stale and status == 0 and action == 0:
+            # Simulate cached list permissions that no longer match disk.
+            for index in (145, 146):
+                ctx.mem.w8(packet+4+128*index+121, 1)
         if status == 0 and ctx.mem.r8(packet+4+10) == 3:
             data = bytes(ctx.mem.r_block(packet+4+160*128,33*128))
             for i in range(128,128*(1+data[0]),128):

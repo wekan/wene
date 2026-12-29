@@ -54,6 +54,14 @@ build_all() {
     for name in "${projects[@]}"; do build_one "$name"; done
 }
 
+test_security() {
+    local out="$tmp/policy"
+    local projects=(SecurityVB)
+    build_one SecurityVB
+    unset PYTHONOPTIMIZE
+    python3 tests/security_test.py "$out"
+}
+
 if [[ $# == 0 && -t 0 ]]; then
     printf '%s\n' 'WeNe | Amiga 68000' '1) Build all' '2) Build Intuition Kanban' \
         '3) Build HTTP server and client' '4) Build and test in vamos' \
@@ -80,9 +88,11 @@ if [[ ${1:-} == sqlite || ${1:-} == sqlite-test ]]; then
 fi
 case "${1:-all}" in
     all) build_all ;;
+    security-test)
+        test_security ;;
     test)
         build_all
-        unset PYTHONOPTIMIZE
+        test_security
         python3 tests/drag_test.py
         python3 tests/test.py ;;
     sqlite-test)
@@ -115,7 +125,7 @@ case "${1:-all}" in
         build_one HttpVB
         python3 tools/serve.py ;;
     --help|-h)
-        echo "Usage: ./build.sh [all | test | package | sqlite | sqlite-test | serve | PROJECT ...]"
+        echo "Usage: ./build.sh [all | test | security-test | package | sqlite | sqlite-test | serve | PROJECT ...]"
         echo "Projects: ${projects[*]}" ;;
     *) for name in "$@"; do build_one "$name"; done ;;
 esac

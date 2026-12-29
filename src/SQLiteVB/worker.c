@@ -9,7 +9,14 @@
 #define DOC "_ferretdb_sjson"
 #define F(key) "json_extract(" DOC ",'$." key "')"
 #define TYPE(key) F("$s.p." key ".t")
-#define ACTIVE F("boardId") "=?1 AND NOT coalesce(" F("archived") ",0)"
+#define LIVE "NOT coalesce(" F("archived") ",0) AND " F("deletedAt") " IS NULL"
+#define ACTIVE F("boardId") "=?1 AND " LIVE
+/* Offline snapshots have no authenticated actor. Apply normal editor locks
+   even when moving in from outside the current viewport. */
+#define JTYPE(key) "json_type(" DOC ",'$." key "')"
+#define WRITABLE "coalesce(" JTYPE("roleExceptions") ",'object')='object' AND " \
+    "coalesce(" JTYPE("roleExceptions.normal") ",'object')='object' AND " \
+    "coalesce(" JTYPE("roleExceptions.normal.write") ",'true')='true'"
 #define ORDER " ORDER BY " F("sort") "," F("_id")
 #define CELL ACTIVE " AND " F("swimlaneId") "=?2 AND " F("listId") "=?3"
 #define LIST 145
@@ -18,7 +25,7 @@ typedef struct {
     char title[64], id[48];
     unsigned char list,lane,rank,height;
     int skip;
-    char padding[8];
+    unsigned char unsupported,writable,padding[6];
 } Item;
 typedef struct {
     int top,left;
@@ -82,7 +89,7 @@ static void discover(void) {
         strcpy(tables[i],text(s,0,sizeof tables[i]));
         sqlite3_finalize(s);
     }
-    sqlite3_stmt *s=query(0,"SELECT 1 FROM \"%w\" WHERE " F("_id") "=? AND NOT coalesce(" F("archived") ",0)");
+    sqlite3_stmt *s=query(0,"SELECT 1 FROM \"%w\" WHERE " F("_id") "=? AND " LIVE);
     bind(s,1,W.board);
     if (!next(s)) fail("unknown board");
     sqlite3_finalize(s);
@@ -108,12 +115,16 @@ static void load_page(void) {
     if (!next(s) || (W.columns=sqlite3_column_int(s,0))<=0) fail("no lists");
     sqlite3_finalize(s);
     W.left=clamp(W.left,W.columns,W.cols);
-    s=query(1,"SELECT " F("_id") "," F("title") " FROM \"%w\" WHERE " ACTIVE ORDER " LIMIT ?2 OFFSET ?3");
+    s=query(1,"SELECT " F("_id") "," F("title") "," WRITABLE " FROM \"%w\" WHERE " ACTIVE ORDER " LIMIT ?2 OFFSET ?3");
     bind(s,1,W.board);
     sqlite3_bind_int(s,2,W.cols);
     sqlite3_bind_int(s,3,W.left);
     int end=LIST;
-    while (next(s)) read_item(s,&ITEM(end++));
+    while (next(s)) {
+        Item *list=&ITEM(end++);
+        read_item(s,list);
+        list->writable=sqlite3_column_int(s,2)==1;
+    }
     sqlite3_finalize(s);
 
     /* Count heights without fetching card bodies or offscreen titles. */
@@ -179,6 +190,23 @@ static const char *identity(int n) {
     if (n<1 || n>159 || !ITEM(n).id[0] || !memchr(ITEM(n).id,0,48)) fail("invalid ID");
     return ITEM(n).id;
 }
+/* Re-read the authoritative documents under BEGIN IMMEDIATE. Neither the
+   saved drag identity nor the editor's page flags authorize a write. */
+static void require_list(const char *id) {
+    sqlite3_stmt *s=query(1,"SELECT " WRITABLE " FROM \"%w\" WHERE " ACTIVE " AND " F("_id") "=?2");
+    bind(s,1,W.board);bind(s,2,id);
+    if (!next(s) || sqlite3_column_int(s,0)!=1 || next(s)) fail("list write denied");
+    sqlite3_finalize(s);
+}
+static void require_card(const char *id) {
+    sqlite3_stmt *s=query(3,"SELECT " F("listId") " FROM \"%w\" WHERE " ACTIVE
+        " AND " F("_id") "=?2 AND " TYPE("listId") "='string'");
+    bind(s,1,W.board);bind(s,2,id);
+    if (!next(s)) fail("unknown card");
+    require_list(text(s,0,48));
+    if (next(s)) fail("ambiguous card");
+    sqlite3_finalize(s);
+}
 static void change(void) {
     sqlite3_stmt *s=query(0,"SELECT 1 FROM sqlite_schema WHERE type='trigger' LIMIT 1");
     if (next(s)) fail("unsupported triggers");
@@ -187,6 +215,8 @@ static void change(void) {
     const char *id=W.action==1 ? identity(i) : W.drag;
     if (!id[0] || !memchr(id,0,48)) fail("drag identity");
     if (W.action==1) {
+        if (i<LIST) require_card(id);
+        else if (i<LANE) require_list(id);
         if (!ITEM(i).title[0] || !memchr(ITEM(i).title,0,64)) fail("title");
         s=query(i<LIST?3:i<LANE?1:2,"UPDATE \"%w\" SET " DOC "=CASE typeof(" DOC ") WHEN 'blob' THEN "
             "jsonb_set(" DOC ",'$.title',?3) ELSE json_set(" DOC ",'$.title',?3) END WHERE "
@@ -196,6 +226,12 @@ static void change(void) {
         if (W.action!=2 || W.list<LIST || W.list>=LANE || W.lane<LANE ||
             W.lane>159 || W.rank>=24) fail("move");
         const char *list=identity(W.list),*lane=identity(W.lane);
+        require_card(id);
+        require_list(list);
+        s=query(2,"SELECT 1 FROM \"%w\" WHERE " ACTIVE " AND " F("_id") "=?2");
+        bind(s,1,W.board);bind(s,2,lane);
+        if (!next(s) || next(s)) fail("invalid destination lane");
+        sqlite3_finalize(s);
         int rank=ITEM(W.lane).skip+W.rank;
         if (rank<0 || rank>1000000) fail("rank");
         /* Only the adjacent sort values are needed for a move. */

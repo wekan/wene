@@ -179,7 +179,11 @@ Partial Public Class Program
                 ElseIf kind = 8UI AndAlso code = &H68 Then
                     src = Press(b, x, y)
 #If SQLITE_BOARD Then
-                    If src >= 0 Then CopyBytes(packet,72,CInt(APTR.ReadUInt8(b,src))*128+64,48)
+                    If src >= 0 Then
+                        Dim cardId = CInt(APTR.ReadUInt8(b,src))
+                        dragFacts = CardFacts(cardId)
+                        CopyBytes(packet,72,cardId*128+64,48)
+                    End If
 #End If
                     prev = src
                     moved = False

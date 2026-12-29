@@ -18,8 +18,12 @@ def prepare(db):
             if name=='cards':
                 keys.extend(['swimlaneId','listId'])
                 db.execute(f'CREATE INDEX IF NOT EXISTS wene_subtasks ON "{table}" ({fields("parentId","subtaskSort")}) WHERE {active}')
-            db.execute(f'CREATE INDEX IF NOT EXISTS wene_{name}_page ON "{table}" '
-                       f'({fields(*keys,"sort","_id")}) WHERE {active}')
+            # Match the worker's LIVE predicate so counts stay index-only even
+            # when the snapshot has large descriptions. Use a new name so
+            # running prepare again also upgrades previously indexed copies.
+            live = active + " AND json_extract(_ferretdb_sjson,'$.deletedAt') IS NULL"
+            db.execute(f'CREATE INDEX IF NOT EXISTS wene_{name}_live ON "{table}" '
+                       f'({fields(*keys,"sort","_id")}) WHERE {live}')
 
     # Optional collections are queried only when their section is displayed.
     for name, keys in {

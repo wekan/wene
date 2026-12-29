@@ -13,6 +13,7 @@
     <CopperSharpOutputFormat>hunk</CopperSharpOutputFormat>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../SecurityCore.vb" />
     <PackageReference Include="CopperSharp.Sdk.Amiga" Version="1.1.0" />
   </ItemGroup>
 </Project>

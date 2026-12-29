@@ -27,8 +27,21 @@ KanbanVB.hunk
 - Drag a minicard to move it. Scroll or resize to fetch another viewport.
   Renames and drops commit immediately to **the same wekan.sqlite**.
 
-Use a private, disposable backup. There is no login, server permission
-check, activity creation or synchronization. Never open a live server file
+### WeKan Security Core
+
+The editor treats the operator as a local editor. It honors the
+`roleExceptions.normal.write` lock for card and list titles and checks
+both lists for a move. A locked list remains readable. A missing rule
+allows the default write, and a malformed rule refuses it. Archived and
+soft-deleted items are excluded. The SQLite worker reads permissions again
+inside the write transaction, including the original list after scrolling.
+Update both executables together. Run the index tool again on previously
+indexed large copies to add the filtered page indexes.
+
+Use a private, disposable backup. There is no login, per-user permission
+lookup, activity creation or synchronization. Anyone who controls the file
+can read or change it outside the editor. The HTTP demo reads a separate
+DAT board and provides no authenticated API. Never open a live server file
 or share the copy with another writer. The Amiga directory lock protects
 one worker call at a time and other SQLite clients do not honor it.
 Use SQLite's backup API on the host, set the copy to
@@ -120,6 +133,7 @@ Install the .NET 10 SDK and Bash. The first build restores CopperSharp
 | `./build.sh sqlite` | Build `packages/WeNe-SQLite-Amiga.zip` with the optional SQLite tools |
 | `./build.sh sqlite-test` | Test both directions and prepare the unpacked SQLite demo in `dist/` |
 | `./build.sh test` | Build and run the emulator tests |
+| `./build.sh security-test` | Compare native Security Core decisions on three emulated CPUs |
 | `./build.sh serve` | Run the HTTP demo locally under vamos |
 
 `dist/` is reserved for SQLite testing. It contains the two SQLite workflow
@@ -167,7 +181,12 @@ Other directories contain VB.NET projects. The HTTP pair shares
 `Network.vb`. The editor and server share `Board.vb`. The file and window
 demos share `Stage.vb`.
 `HelloVB` prints a greeting. `CardVB` checks twelve example permission
-combinations. `BoardVB` exercises objects, arrays, strings and garbage
+combinations using the same VB.NET policy as the SQLite editor.
+`SecurityVB` is a test-only HUNK. It emits all 67,584 decisions for eleven
+actions including unknown, six roles and ten Boolean facts. The host checks
+the result against a pinned digest and, when available, the WeLite Python
+reference and its VB.NET source copy under `comparisons/security-core/`.
+`BoardVB` exercises objects, arrays, strings and garbage
 collection using a 32 KiB managed pool. The build invokes the CopperSharp
 CLI for this last program. Projects with `RemoveIntegerChecks` enabled
 omit checked integer arithmetic to avoid unsupported CIL instructions.

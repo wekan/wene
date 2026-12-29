@@ -90,6 +90,29 @@ Partial Public Class Program
         Return True
     End Function
 
+    ' A loaded page is a private offline copy, never an authenticated session.
+    ' Item byte 121 is set by WeSQLite only for writable live lists.
+    Private Const LocalFacts As Integer = SecurityCore.LiveBoard Or SecurityCore.ActiveGrant
+    Private Shared dragFacts As Integer
+
+    Private Shared Function WritableList(id As Integer) As Boolean
+        Return id >= Lists AndAlso id < Lists + cols AndAlso APTR.ReadUInt8(packet,id*128+121) = 1
+    End Function
+
+    Private Shared Function CardFacts(id As Integer) As Integer
+        If id <= 0 OrElse id >= Lists Then Return 0
+        If APTR.ReadUInt8(packet,id*128+64) = 0 Then Return 0
+        Dim facts = LocalFacts Or SecurityCore.CardPermission
+        If WritableList(APTR.ReadUInt8(packet,id*128+112)) Then facts = facts Or SecurityCore.SourceListPermission
+        Return facts
+    End Function
+
+    Private Shared Function MayRename(id As Integer) As Boolean
+        If id < Lists Then Return SecurityCore.Allows(SecurityCore.EditCard, SecurityCore.Editor, CardFacts(id))
+        If id < Lanes AndAlso Not WritableList(id) Then Return False
+        Return SecurityCore.Allows(SecurityCore.WriteBoard, SecurityCore.Editor, LocalFacts)
+    End Function
+
     Private Shared Sub StoreChange(b As APTR, dest As Integer)
         Dim action As Integer = 1
         If dest < 0 Then
@@ -98,6 +121,12 @@ Partial Public Class Program
         Else
             action = 2
             Dim cell = dest \ Capacity
+            Dim facts = dragFacts
+            If WritableList(Lists + cell Mod Axis) Then facts = facts Or SecurityCore.DestinationListPermission
+            If Not SecurityCore.Allows(SecurityCore.MoveCard, SecurityCore.Editor, facts) Then
+                notice = 9
+                Return
+            End If
             APTR.WriteUInt8(packet,12,CByte(Lists + cell Mod Axis))
             APTR.WriteUInt8(packet,13,CByte(Lanes + cell \ Axis))
             APTR.WriteUInt8(packet,14,CByte(dest Mod Capacity))

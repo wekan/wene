@@ -7,6 +7,16 @@ with the same cards in Meteor 3 and test interactive edits in FS-UAE.
 Run `./build.sh sqlite-test` for the board and `./build.sh test` for the demos.
 See [README.md](README.md) for the controls and build instructions.
 
+## WeKan Security Core
+
+- [x] Compile the VB.NET policy into native MC68000 code and check every
+  decision against the WeLite model on 68000, 68020 and 68040 in vamos.
+- [x] Apply normal editor list locks to offline renames and card moves.
+  Recheck both lists inside the SQLite transaction.
+- [ ] Derive identity, roles, active membership and assignments from trusted
+  account data before exposing private boards through a network API.
+- [ ] Test per-user visibility and revocation as part of that integration.
+
 ## 1. Native Amiga prototype
 
 - [x] Compile VB.NET to MC68000 HUNK files and test in vamos.

@@ -78,6 +78,7 @@ def exercise(work,cpu):
         assert (b'SQLite board ready.' in proc.stdout) == (status == 0), proc.stdout
         assert not any((work/n).exists() for n in ('Board.map','Board.edit','KanbanVB.dat',
             'Edited.sqlite','WeNe.tmp','WeNe.lock','wekan.sqlite-journal'))
+        gui.writes=[int(line.split()[1]) for line in proc.stdout.splitlines() if line.startswith(b'WRITE_STATUS ')]
         gui.lines=[line[7:] for line in proc.stdout.decode().splitlines() if line.startswith("DETAIL ")]
         return int(proc.stdout.split(b'DOS_BYTES ')[-1].strip())
     def edit(x,y,title):
@@ -96,6 +97,44 @@ def exercise(work,cpu):
     gui(*click,'2097152,0,0,110','2097152,0,0,27')
     assert gui.lines[:5]==['Labels','-','Stickers: -','Location: -','Date'],gui.lines
     assert 'Assignee: -' in gui.lines
+    # Full card view stays readable. Neither the UI nor the transaction
+    # accepts a title change or a drop through a locked list.
+    for locked in ('todo','done'):
+        with sqlite3.connect(source) as db:
+            lists=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='lists'").fetchone()[0]
+            db.execute(f"""UPDATE "{lists}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,
+                '$.roleExceptions',jsonb('{{"normal":{{"write":false}}}}'))
+                WHERE json_extract(_ferretdb_sjson,'$._id')=?""",(locked,))
+        saved=source.read_bytes()
+        gui(*drag(110,52,400,72))
+        assert not gui.writes and source.read_bytes()==saved,locked
+        if locked=='todo':
+            gui(*edit(110,52,'Blocked'))
+            assert not gui.writes and source.read_bytes()==saved
+            gui(*edit(110,36,'Blocked'))
+            assert not gui.writes and source.read_bytes()==saved
+        if cpu==68000:
+            gui('stale',*drag(110,52,400,72))
+            assert gui.writes==[20] and source.read_bytes()==saved,gui.writes
+            if locked=='todo':
+                gui('stale',*edit(110,52,'Blocked'))
+                assert gui.writes==[20] and source.read_bytes()==saved,gui.writes
+        source.write_bytes(before)
+    if cpu==68000:
+        with sqlite3.connect(source) as db:
+            db.execute(f"""UPDATE "{lists}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,
+                '$.roleExceptions',jsonb('{{"normal":{{"write":"true"}}}}'))
+                WHERE json_extract(_ferretdb_sjson,'$._id')='done'""")
+        saved=source.read_bytes()
+        gui(*drag(110,52,400,72))
+        assert not gui.writes and source.read_bytes()==saved
+        source.write_bytes(before)
+        with sqlite3.connect(source) as db:
+            boards=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='boards'").fetchone()[0]
+            db.execute(f"""UPDATE "{boards}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,'$.deletedAt',1234)""")
+        gui(status=20)
+        source.write_bytes(before)
+    print(cpu,'source and destination list locks OK',flush=True)
     with sqlite3.connect(source) as db:
         boards=db.execute("SELECT table_name FROM _ferretdb_collections WHERE name='boards'").fetchone()[0]
         db.execute(f"""UPDATE "{boards}" SET _ferretdb_sjson=jsonb_set(_ferretdb_sjson,

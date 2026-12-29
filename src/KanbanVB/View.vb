@@ -44,6 +44,8 @@ Partial Public Class Program
                 Caption(rp, 10, y, "Not saved - check disk", 22UI)
             Case 4
                 Caption(rp, 10, y, "Only empty, non-final lists or lanes can go", 43UI)
+            Case 9
+                Caption(rp, 10, y, "List write denied", 17UI)
             Case 8
                 Caption(rp, 10, y, "Cannot open card", 16UI)
             Case 7

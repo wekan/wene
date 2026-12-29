@@ -157,6 +157,10 @@ Public Class Program
 
     Private Shared Sub BeginEdit(b As APTR, id As Integer, slot As Integer)
 #If SQLITE_BOARD Then
+        If Available(b,id) AndAlso Not MayRename(id) Then
+            notice = 9
+            Return
+        End If
         If APTR.ReadUInt8(packet,id*128+120) <> 0 Then
             notice = 7
             Return
