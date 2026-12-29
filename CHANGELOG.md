@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- [Generate offline card fields from WeKan Core](https://github.com/wekan/wene/commit/84483b9d08810f3d5dbb374ae76a2d93346d39d8).
+  The generator shares WeKan's field mappings and defaults. The 40 fields
+  in the SQLite editor remain unchanged. Thanks to xet7.
+
 - [Use WeKan Security Core in the Amiga SQLite editor](https://github.com/wekan/wene/commit/d05ee03672274beacff2a54f2ef00020288de25b).
   Offline title edits and moves respect normal editor list locks. Install
   both HUNK files together and rerun the index tool on large backups.
