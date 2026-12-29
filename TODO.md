@@ -17,6 +17,16 @@ See [README.md](README.md) for the controls and build instructions.
   account data before exposing private boards through a network API.
 - [ ] Test per-user visibility and revocation as part of that integration.
 
+## Shared WeKan Core
+
+- [x] Generate the offline field table from Card Fields and Settings.
+  Check the mappings with `node tools/card_fields.cjs ../../.. --check`.
+- [ ] Verify Board and UI order for saved layouts and compare Date Time
+  formatting with Meteor for non-UTC profiles.
+- [ ] Apply Validation and Import/Export fixtures to additional editable
+  fields before allowing offline writes. Keep Compatibility API, Rules
+  and Activity processing on the server until supported on the Amiga.
+
 ## 1. Native Amiga prototype
 
 - [x] Compile VB.NET to MC68000 HUNK files and test in vamos.

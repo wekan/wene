@@ -72,7 +72,9 @@ UTC dates and up to 256 pages. Unsupported characters appear as `?`.
 Some structured values appear as IDs or JSON. Attachments are listed by
 name. Interactive widgets, server-computed values and permission-dependent
 visibility are incomplete. Only titles and card positions can be edited.
-Refresh the checked-in defaults from the WeKan checkout with
+Refresh the checked-in defaults from WeKan's portable Card Fields catalog.
+Install the WeKan development dependencies for the generator. Check the
+table with `node tools/card_fields.cjs ../../.. --check` and regenerate with
 `node tools/card_fields.cjs ../../.. > src/SQLiteVB/fields.inc`.
 
 ## Separate standalone DAT demo
