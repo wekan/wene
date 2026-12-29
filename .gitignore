@@ -1,0 +1,11 @@
+/.tools/
+/dist/
+**/obj/
+**/bin/
+*.hunk
+*.hunk.map
+__pycache__/
+*.pyc
+.DS_Store
+/KanbanVB.dat
+/vb-demo.stage

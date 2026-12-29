@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Build the Amiga binaries on a .NET host. Compatible with macOS Bash 3.
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p .tools/tmp dist
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+export DOTNET_CLI_HOME="$PWD/.tools/dotnet-home"
+export NUGET_PACKAGES="$PWD/.tools/packages"
+export PYTHONDONTWRITEBYTECODE=1
+if [[ -x .tools/dotnet/dotnet ]]; then
+    export DOTNET_ROOT="$PWD/.tools/dotnet"
+    export PATH="$DOTNET_ROOT:$PATH"
+fi
+if [[ -x .tools/venv/bin/python3 ]]; then
+    export PATH="$PWD/.tools/venv/bin:$PATH"
+fi
+tmp=$(mktemp -d "$PWD/.tools/tmp/build.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export TMPDIR="$tmp"
+
+projects=(KanbanVB HttpVB ClientVB FileVB WindowVB BoardVB HelloVB CardVB)
+build_one() {
+    local name="$1" path="src/$1" target="bin/Release/net10.0/amiga-m68k"
+    local project found=no
+    for project in "${projects[@]}"; do
+        if [[ "$name" == "$project" ]]; then found=yes; break; fi
+    done
+    if [[ "$found" != yes ]]; then
+        echo "Unknown project: $name" >&2
+        return 2
+    fi
+    if [[ "$name" == BoardVB ]]; then
+        # GC.Collect needs a managed pool, configured through the compiler CLI.
+        dotnet build "$path/$name.vbproj" -c Release
+        dotnet "$NUGET_PACKAGES/coppersharp.sdk/1.1.0/tools/net10.0/any/CopperSharp.Compiler.Cli.dll" \
+            "$path/$target/$name.dll" --entry BoardVB.Program::Main \
+            --platform amiga --cpu 68000 --format hunk --runtime application \
+            --memory managed-pool --heap-size 32768 --output "$tmp/$name.hunk"
+    else
+        dotnet publish "$path/$name.vbproj" -c Release -r amiga-m68k
+        cp "$path/$target/publish/$name.hunk" "$tmp/$name.hunk"
+    fi
+    mv "$tmp/$name.hunk" "dist/$name.hunk"
+}
+
+build_all() {
+    local name
+    for name in "${projects[@]}"; do build_one "$name"; done
+}
+
+if [[ $# == 0 && -t 0 ]]; then
+    printf '%s\n' 'WeNe | Amiga 68000' '1) Build all' '2) Build Intuition Kanban' \
+        '3) Build HTTP server and client' '4) Build and test in vamos' \
+        '5) Build Amiga ZIP' '6) Run the local HTTP demo in vamos' '0) Exit'
+    read -r -p 'Selection: ' choice
+    case "$choice" in
+        0) exit 0 ;; 1) set -- all ;; 2) set -- KanbanVB ;;
+        3) set -- HttpVB ClientVB ;; 4) set -- test ;;
+        5) set -- package ;; 6) set -- serve ;; *) exit 2 ;;
+    esac
+fi
+case "${1:-all}" in
+    all) build_all ;;
+    test)
+        build_all
+        unset PYTHONOPTIMIZE
+        python3 tests/drag_test.py
+        python3 tests/test.py ;;
+    package)
+        build_all
+        files=(README.md LICENSE CHANGELOG.md)
+        for name in "${projects[@]}"; do files+=("dist/$name.hunk"); done
+        zip -j "$tmp/WeNe-Amiga.zip" "${files[@]}"
+        zip "$tmp/WeNe-Amiga.zip" docs/kanban.png
+        unzip -tq "$tmp/WeNe-Amiga.zip"
+        mv "$tmp/WeNe-Amiga.zip" dist/ ;;
+    serve)
+        build_one HttpVB
+        python3 tools/serve.py ;;
+    --help|-h)
+        echo "Usage: ./build.sh [all | test | package | serve | PROJECT ...]"
+        echo "Projects: ${projects[*]}" ;;
+    *) for name in "$@"; do build_one "$name"; done ;;
+esac
