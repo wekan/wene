@@ -27,6 +27,28 @@ KanbanVB.hunk
 - Drag a minicard to move it. Scroll or resize to fetch another viewport.
   Renames and drops commit immediately to **the same wekan.sqlite**.
 
+### WeKan Desktop
+
+![Local HTTP controls in the Amiga board window](docs/desktop.png)
+
+Click **WeKan Desktop** on the top bar or press **D** in the board view.
+The panel replaces the board in the same window. The listener starts off.
+
+1. Type a port from 1 to 65535 or keep 18087. Click the port to start
+   replacing it. Backspace removes one digit.
+2. Click **Start** or press **S**. Open the displayed URL in a browser on
+   the same Amiga. A running TCP/IP stack with `bsdsocket.library` is required.
+3. Click **Kanban** or press **Esc** to return without stopping the server.
+   Reload the browser after editing or scrolling to see the current data.
+4. **R** restarts the server. **S** stops it so you can change the port.
+   Closing the editor also closes the listener. Port changes last until exit.
+
+The listener serves a read-only HTML table on 127.0.0.1. Any local process
+can read it while it runs. Enable it only on a trusted machine. The SQLite
+editor serves the loaded page of list, lane and card titles. The DAT editor
+serves the in-memory board. Both use the editor's existing data and leave
+the standalone HttpVB demo independent.
+
 ### WeKan Security Core
 
 The editor treats the operator as a local editor. It honors the

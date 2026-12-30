@@ -7,6 +7,13 @@ with the same cards in Meteor 3 and test interactive edits in FS-UAE.
 Run `./build.sh sqlite-test` for the board and `./build.sh test` for the demos.
 See [README.md](README.md) for the controls and build instructions.
 
+## WeKan Desktop
+
+- [x] Open local HTTP controls from the top bar. Verify port selection,
+  serving while Kanban is visible, restart and shutdown in both editors on
+  68000, 68020 and 68040 in vamos.
+- [ ] Check the same controls with a native TCP/IP stack on Amiga hardware.
+
 ## WeKan Security Core
 
 - [x] Compile the VB.NET policy into native MC68000 code and check every

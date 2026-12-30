@@ -1,5 +1,9 @@
 # Upcoming WeNe release
 
+- [Open WeKan Desktop from the native board](https://github.com/wekan/wene/commit/df1aac2eb35f9e4ef0ca825d53606f7d45559184).
+  Choose a local port, start or stop the read-only HTTP view and switch back
+  to Kanban. Both DAT and SQLite builds support these controls. Thanks to xet7.
+
 - [Generate offline card fields from WeKan Core](https://github.com/wekan/wene/commit/84483b9d08810f3d5dbb374ae76a2d93346d39d8).
   The generator shares WeKan's field mappings and defaults. The 40 fields
   in the SQLite editor remain unchanged. Thanks to xet7.
