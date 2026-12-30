@@ -22,6 +22,9 @@ if len(sys.argv) > 1:
     def opened(self, ctx):
         old_open(self, ctx)
         win = ctx.cpu.r_reg(REG_D0)
+        if desktop:
+            desktop.opened(ctx,self,win)
+            return
         if events and events[0] == "small":
             events.pop(0)
             pending.append((self, win))
@@ -30,6 +33,10 @@ if len(sys.argv) > 1:
         self.queue_idcmp(ctx, win, 512)
     IntuitionLibrary.OpenWindow = opened
     cpu, path, *events = sys.argv[1:]
+    desktop = None
+    if events == ['desktop']:
+        from desktop import Desktop
+        desktop = Desktop()
     stale = events[:1] == ['stale']
     if stale:
         events.pop(0)
@@ -68,6 +75,8 @@ if len(sys.argv) > 1:
         return n
     DosLibrary.Read = counted_read
     result = main()
+    if desktop:
+        desktop.check()
     print("DOS_BYTES", bytes_read)
     sys.exit(result)
 
@@ -104,6 +113,7 @@ with tempfile.TemporaryDirectory(dir=tmp) as path:
     for cpu in [68000,68020,68040]:
         state.unlink(missing_ok=True)
         backup.unlink(missing_ok=True)
+        run(cpu,"desktop")
         before = run(cpu)
         assert not state.exists()
         (dist/'Kanban-before.png').write_bytes(before)

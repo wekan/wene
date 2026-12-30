@@ -120,7 +120,11 @@ Partial Public Class Program
 #If SQLITE_BOARD Then
             If failed Then Return
 #End If
-            Exec.WaitPort(port)
+            If serving Then
+                PollHttp(b)
+            Else
+                Exec.WaitPort(port)
+            End If
             Dim msg = Exec.GetMsg(port)
             While msg.IsNotNull
 #If SQLITE_BOARD Then
@@ -135,6 +139,14 @@ Partial Public Class Program
                 Dim y = CInt(CShort(APTR.ReadUInt16(msg, 34)))
                 Exec.ReplyMsg(msg)
                 If kind = &H200UI Then Return
+                If settings Then
+                    If kind = 2UI Then ResizeWindow(ptr)
+                    If kind = 8UI AndAlso code = &H68 Then DesktopClick(x,y)
+                    If kind = &H200000UI Then DesktopKey(CInt(code))
+                    If kind <> 16UI Then Paint(rp,b)
+                    msg = Exec.GetMsg(port)
+                    Continue While
+                End If
 #If SQLITE_BOARD Then
                 If detailId > 0 Then
                     If kind = 2UI Then
@@ -164,7 +176,13 @@ Partial Public Class Program
                     Continue While
                 End If
 #End If
-                If kind = 2UI OrElse kind = &H80000UI Then
+                If editing = 0 AndAlso src < 0 AndAlso scroll = 0 AndAlso
+                   ((kind = 8UI AndAlso code = &H68 AndAlso y >= 15 AndAlso y < 30 AndAlso x >= 278 AndAlso x < 404) OrElse
+                   (kind = &H200000UI AndAlso (code = 68 OrElse code = 100))) Then
+                    settings = True
+                    freshPort = True
+                    Paint(rp,b)
+                ElseIf kind = 2UI OrElse kind = &H80000UI Then
                     src = -1
                     notice = 0
                     ResizeWindow(ptr)

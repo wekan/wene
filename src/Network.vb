@@ -1,7 +1,7 @@
 Imports Amiga
 Imports CopperSharp.Compiler
 
-Public Class Program
+Partial Public Class Program
     Private Shared Function SendAll(fd As Integer, text As CString, size As Integer) As Boolean
         Dim pos = CString.ToUInt32(text)
         While size > 0
@@ -13,7 +13,7 @@ Public Class Program
         Return True
     End Function
 
-#If SERVER Then
+#If SERVER OrElse DESKTOP Then
     Private Shared Function SendTitle(peer As Integer, board As APTR, id As Integer) As Boolean
         Dim pos = Title(id)
         Dim n = CInt(APTR.ReadUInt8(board, pos))
@@ -38,18 +38,24 @@ Public Class Program
     Private Shared Sub Render(peer As Integer, board As APTR)
         Const nl As String = ChrW(13) & ChrW(10)
         Const headers As String = "Connection: close" & nl & "Cache-Control: no-store" & nl & "Content-Type: text/html; charset=iso-8859-1" & nl & nl
-        Const unavailable As String = "HTTP/1.0 503 Service Unavailable" & nl & headers & "Cannot read board"
         Const page As String = "HTTP/1.0 200 OK" & nl & headers & "<title>WeNe</title><h1>WeNe</h1><table border=1 cellpadding=6><tr><th>Swimlane</th>"
+#If Not DESKTOP Then
+        Const unavailable As String = "HTTP/1.0 503 Service Unavailable" & nl & headers & "Cannot read board"
         If Not LoadBoard(board) Then
             SendAll(peer, unavailable, unavailable.Length)
             Return
         End If
+#End If
         If Not SendAll(peer, page, page.Length) Then Return
         For col As Integer = 0 To Axis - 1
             If Not Available(board, Lists + col) Then Exit For
             If Not SendAll(peer, "<th>", 4) OrElse Not SendTitle(peer, board, Lists + col) OrElse Not SendAll(peer, "</th>", 5) Then Return
         Next
+#If SQLITE_BOARD Then
+        For lane As Integer = 0 To numLanes - 1
+#Else
         For lane As Integer = 0 To Axis - 1
+#End If
             If Not Available(board, Lanes + lane) Then Exit For
             If Not SendAll(peer, "</tr><tr><th>", 13) OrElse Not SendTitle(peer, board, Lanes + lane) OrElse Not SendAll(peer, "</th>", 5) Then Return
             For col As Integer = 0 To Axis - 1
@@ -67,6 +73,7 @@ Public Class Program
     End Sub
 #End If
 
+#If Not DESKTOP Then
     Private Shared Function Exchange(fd As Integer, buf As APTR) As Integer
         ' sockaddr_in for 127.0.0.1:18087, in 68k network byte order.
         APTR.WriteUInt8(buf, 0, 16)
@@ -135,4 +142,5 @@ Public Class Program
         Exec.CloseLibrary(d.Value)
         Return result
     End Function
+#End If
 End Class

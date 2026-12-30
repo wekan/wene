@@ -286,7 +286,9 @@ Public Class Program
         Dim win = Intuition.OpenWindow(nw.Raw)
         Exec.FreeMem(nw, 48UI)
         If win <> 0UI Then
+            httpPort = 18087
             Events(win, board)
+            StopHttp()
             Intuition.CloseWindow(win)
 #If SQLITE_BOARD Then
             If detailId > 0 Then CloseDetail()

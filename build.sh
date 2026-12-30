@@ -112,7 +112,7 @@ case "${1:-all}" in
             archive=WeNe-SQLite-Amiga.zip
         fi
         zip -j "$tmp/$archive" "${files[@]}"
-        zip "$tmp/$archive" docs/kanban.png docs/sqlite-card.png
+        zip "$tmp/$archive" docs/kanban.png docs/sqlite-card.png docs/desktop.png
         unzip -q "$tmp/$archive" -d "$tmp/unpacked"
         for file in "${files[@]}"; do
             if [[ $file == *.hunk && ! -x "$tmp/unpacked/${file##*/}" ]]; then

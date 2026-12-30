@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifier>amiga-m68k</RuntimeIdentifier>
+    <DefineConstants>DESKTOP=True</DefineConstants>
     <OptionStrict>On</OptionStrict>
     <RemoveIntegerChecks>true</RemoveIntegerChecks>
     <OptionExplicit>On</OptionExplicit>
@@ -14,6 +15,7 @@
     <CopperSharpOutputFormat>hunk</CopperSharpOutputFormat>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Network.vb" />
     <Compile Include="../Board.vb" />
     <PackageReference Include="CopperSharp.Sdk.Amiga" Version="1.1.0" />
   </ItemGroup>

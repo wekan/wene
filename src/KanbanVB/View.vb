@@ -93,6 +93,10 @@ Partial Public Class Program
             Return
         End If
 #End If
+        If settings Then
+            PaintSettings(rp,b)
+            Return
+        End If
         Layout(b)
 #If SQLITE_BOARD Then
         If failed Then Return
@@ -111,8 +115,8 @@ Partial Public Class Program
         If editing > 0 Then
             Caption(rp, 282, 25, "Ctrl-U clears", 13UI)
             If wide >= 560 Then Caption(rp, 408, 25, "Return saves", 12UI)
-        ElseIf Not mapped Then
-            Caption(rp, 282, 25, "Click + for card", 16UI)
+        Else
+            Caption(rp, 282, 25, "WeKan Desktop", 13UI)
         End If
         Box(rp, 3UI, LeftX, 30, cols * colW, 14)
         Graphics.SetAPen(rp, 1UI)

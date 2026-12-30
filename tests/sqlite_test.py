@@ -92,6 +92,7 @@ def exercise(work,cpu):
     gui(status=20)
     (work/'missing').rename(work/'Board.id')
     gui()
+    gui("desktop")
     assert source.read_bytes()==before
     click=['8,110,52,104','8,110,52,232']
     gui(*click,'2097152,0,0,110','2097152,0,0,27')

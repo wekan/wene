@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifier>amiga-m68k</RuntimeIdentifier>
-    <DefineConstants>SQLITE_BOARD=True</DefineConstants>
+    <DefineConstants>SQLITE_BOARD=True,DESKTOP=True</DefineConstants>
     <OptionStrict>On</OptionStrict>
     <RemoveIntegerChecks>true</RemoveIntegerChecks>
     <OptionExplicit>On</OptionExplicit>
@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../SecurityCore.vb" />
+    <Compile Include="../Network.vb" />
     <Compile Include="../Board.vb" />
     <Compile Include="../KanbanVB/*.vb" />
     <PackageReference Include="CopperSharp.Sdk.Amiga" Version="1.1.0" />
