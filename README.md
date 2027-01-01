@@ -27,6 +27,19 @@ KanbanVB.hunk
 - Drag a minicard to move it. Scroll or resize to fetch another viewport.
   Renames and drops commit immediately to **the same wekan.sqlite**.
 
+### Calendar
+
+Click **Calendar** on the board or press **C**. Use **Month** (M) or
+**Year** (Y), **Prev** (P), **Next** (N) and **Today** (T). Click any
+month row in Year to see that month. **Board** or Escape returns to Kanban.
+Use a 640 × 200 or larger screen for the two-letter weekdays and full dates.
+
+Weekends are shaded and today is highlighted. On SQLite boards, an underline
+marks days with due cards in Year. Month shows the number due on each day,
+up to 9999, using UTC like the full card. Calendar reads the whole board,
+including cards outside the visible rows. Install both updated HUNK files
+together. The standalone DAT demo has no due dates and shows dates only.
+
 ### WeKan Desktop
 
 ![Local HTTP controls in the Amiga board window](docs/desktop.png)

@@ -44,6 +44,15 @@ if len(sys.argv) > 1:
                 '--display-output', path, 'work:KanbanVB.hunk']
     sys.argv = injected
     from amitools.vamos.lib.DosLibrary import DosLibrary
+    if events[:1] == ['leap']:
+        events.pop(0)
+        original_stamp = DosLibrary.DateStamp
+        @wraps(original_stamp)
+        def leap_stamp(self,ctx,ds_ptr):
+            result = original_stamp(self,ctx,ds_ptr)
+            ctx.mem.w32(ds_ptr,18321)  # 29 February 2028
+            return result
+        DosLibrary.DateStamp = leap_stamp
     original_run = DosLibrary.RunCommand
     @wraps(original_run)
     def capture(self, ctx, b_addr, stack, args, length):
@@ -54,6 +63,9 @@ if len(sys.argv) > 1:
         status = original_run(self,ctx,b_addr,stack,args,length)
         if status == 0:
             assert ctx.mem.r32(packet) == 0x574e4f4b
+        if status == 0 and action == 4:
+            counts = packet+4+160*128
+            print('LEAP_DUE',ctx.mem.r16(counts+2*(31+28)))
         if action in (1, 2):
             print('WRITE_STATUS', status)
         if stale and status == 0 and action == 0:
@@ -115,6 +127,13 @@ with tempfile.TemporaryDirectory(dir=tmp) as path:
         backup.unlink(missing_ok=True)
         run(cpu,"desktop")
         before = run(cpu)
+        if cpu == 68000:
+            month = run(cpu,'leap',*click(430,21))
+            year = run(cpu,'leap',*keys(67,89))
+            assert before != month and month != year
+            assert year != run(cpu,'leap',*keys(67,89,78))
+            assert month == run(cpu,'leap',*keys(67,89,78,84),*click(15,56))
+            assert before == run(cpu,'leap',*keys(67,89,27))
         assert not state.exists()
         (dist/'Kanban-before.png').write_bytes(before)
         after = run(cpu, *drag(108,52,478,116))

@@ -271,6 +271,32 @@ static void change(void) {
 }
 #include "details.inc"
 
+/* Reuse the detail buffer for one fixed-size year. Keep the viewport intact.
+   UTC matches the date fields in details.inc. */
+static void calendar(Exchange *exchange) {
+    unsigned year=((unsigned char)W.padding[0]<<8)|(unsigned char)W.padding[1];
+    if (!year || year>9999) fail("calendar year");
+    unsigned short counts[12][31]={{0}};
+    char *sql_text=sqlite3_mprintf(
+        "SELECT strftime('%%Y%%m%%d',CASE WHEN typeof(" F("dueAt") ") IN ('integer','real')"
+        " THEN datetime(" F("dueAt") "/1000.0,'unixepoch') ELSE " F("dueAt") " END)"
+        " FROM \"%w\" WHERE " ACTIVE " AND " F("dueAt") " IS NOT NULL"
+        " AND " F("listId") " IN (SELECT " F("_id") " FROM \"%w\" WHERE " ACTIVE ")"
+        " AND " F("swimlaneId") " IN (SELECT " F("_id") " FROM \"%w\" WHERE " ACTIVE ")",
+        tables[3],tables[1],tables[2]);
+    sqlite3_stmt *s=NULL;
+    if (!sql_text || sqlite3_prepare_v2(db,sql_text,-1,&s,NULL)) fail("calendar");
+    sqlite3_free(sql_text);
+    bind(s,1,W.board);
+    while (next(s)) {
+        int date=sqlite3_column_int(s,0),m=date/100%100,d=date%100;
+        if (date/10000==year && m>=1 && m<=12 && d>=1 && d<=31 && counts[m-1][d-1]<9999)
+            counts[m-1][d-1]++;
+    }
+    sqlite3_finalize(s);
+    memcpy(exchange->rows,counts,sizeof counts);
+}
+
 int main(int argc,char **argv) {
     Exchange *exchange=FindTask(NULL)->tc_UserData;
     if (argc!=2 || strcmp(argv[1],"page") || !exchange || exchange->marker!=0x574e4531) {
@@ -298,7 +324,8 @@ int main(int argc,char **argv) {
     sql("PRAGMA cache_size=-256; PRAGMA temp_store=FILE; PRAGMA synchronous=FULL;");
     sql(W.action==1 || W.action==2?"BEGIN IMMEDIATE":"BEGIN");
     discover();
-    if (W.action==3) details();
+    if (W.action==4) calendar(exchange);
+    else if (W.action==3) details();
     else {
         if (W.action) change();
         load_page();
@@ -307,7 +334,7 @@ int main(int argc,char **argv) {
     sql("COMMIT");
     if (sqlite3_close(db)) fail("close");
     if (W.action==3) memcpy(exchange->rows,lines,sizeof lines);
-    else exchange->viewport=page;
+    else if (W.action!=4) exchange->viewport=page;
     exchange->marker=0x574e4f4b;
     return 0;
 }

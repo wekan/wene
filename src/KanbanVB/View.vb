@@ -93,6 +93,10 @@ Partial Public Class Program
             Return
         End If
 #End If
+        If calMode <> 0 Then
+            PaintCalendar(rp,b)
+            Return
+        End If
         If settings Then
             PaintSettings(rp,b)
             Return
@@ -117,6 +121,7 @@ Partial Public Class Program
             If wide >= 560 Then Caption(rp, 408, 25, "Return saves", 12UI)
         Else
             Caption(rp, 282, 25, "WeKan Desktop", 13UI)
+            If wide >= 480 Then Caption(rp,408,25,"Calendar",8UI)
         End If
         Box(rp, 3UI, LeftX, 30, cols * colW, 14)
         Graphics.SetAPen(rp, 1UI)

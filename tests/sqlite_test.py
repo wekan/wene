@@ -52,7 +52,7 @@ def fixture(work):
             'cards':[dict(_id='c',title='Ää',listId='todo',swimlaneId='s',
                           requesters=['u'],createdAt=DateMs(1700000000000),description='日本語',
                           nested=[True,Long(123456789012)]),
-                     dict(_id='d',title='Other',listId='done',swimlaneId='s')]
+                     dict(_id='d',title='Other',listId='done',swimlaneId='s',dueAt=DateMs(1835395200000))]
         }.items():
             for i, doc in enumerate(docs):
                 if name != 'boards':
@@ -78,6 +78,7 @@ def exercise(work,cpu):
         assert (b'SQLite board ready.' in proc.stdout) == (status == 0), proc.stdout
         assert not any((work/n).exists() for n in ('Board.map','Board.edit','KanbanVB.dat',
             'Edited.sqlite','WeNe.tmp','WeNe.lock','wekan.sqlite-journal'))
+        gui.due=[int(line.split()[1]) for line in proc.stdout.splitlines() if line.startswith(b'LEAP_DUE ')]
         gui.writes=[int(line.split()[1]) for line in proc.stdout.splitlines() if line.startswith(b'WRITE_STATUS ')]
         gui.lines=[line[7:] for line in proc.stdout.decode().splitlines() if line.startswith("DETAIL ")]
         return int(proc.stdout.split(b'DOS_BYTES ')[-1].strip())
@@ -93,6 +94,8 @@ def exercise(work,cpu):
     (work/'missing').rename(work/'Board.id')
     gui()
     gui("desktop")
+    gui("leap", "2097152,0,0,67", "2097152,0,0,89", "2097152,0,0,78", "2097152,0,0,27")
+    assert gui.due == [1,0] and not gui.writes,gui.due
     assert source.read_bytes()==before
     click=['8,110,52,104','8,110,52,232']
     gui(*click,'2097152,0,0,110','2097152,0,0,27')

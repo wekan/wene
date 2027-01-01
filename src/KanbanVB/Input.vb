@@ -139,6 +139,14 @@ Partial Public Class Program
                 Dim y = CInt(CShort(APTR.ReadUInt16(msg, 34)))
                 Exec.ReplyMsg(msg)
                 If kind = &H200UI Then Return
+                If calMode <> 0 Then
+                    If kind = 2UI Then ResizeWindow(ptr)
+                    If kind = 8UI AndAlso code = &H68 Then CalendarClick(b,x,y)
+                    If kind = &H200000UI Then CalKey(b,CInt(code))
+                    If kind <> 16UI Then Paint(rp,b)
+                    msg = Exec.GetMsg(port)
+                    Continue While
+                End If
                 If settings Then
                     If kind = 2UI Then ResizeWindow(ptr)
                     If kind = 8UI AndAlso code = &H68 Then DesktopClick(x,y)
@@ -177,6 +185,11 @@ Partial Public Class Program
                 End If
 #End If
                 If editing = 0 AndAlso src < 0 AndAlso scroll = 0 AndAlso
+                   ((kind = 8UI AndAlso code = &H68 AndAlso y >= 15 AndAlso y < 30 AndAlso x >= 404 AndAlso x < 480) OrElse
+                   (kind = &H200000UI AndAlso (code = 67 OrElse code = 99))) Then
+                    CalKey(b,67)
+                    Paint(rp,b)
+                ElseIf editing = 0 AndAlso src < 0 AndAlso scroll = 0 AndAlso
                    ((kind = 8UI AndAlso code = &H68 AndAlso y >= 15 AndAlso y < 30 AndAlso x >= 278 AndAlso x < 404) OrElse
                    (kind = &H200000UI AndAlso (code = 68 OrElse code = 100))) Then
                     settings = True
