@@ -1,5 +1,10 @@
 # Upcoming WeNe release
 
+- [Open Month and Year from the native board](https://github.com/wekan/wene/commit/164e1c41b0eb38b885ec82f07ac3499fc4cdc4c5).
+  Press C for Calendar and select a month row in Year to open it. SQLite
+  boards show due dates across the board. The DAT demo shows dates only.
+  Update both SQLite HUNK files together. Thanks to xet7.
+
 - [Open WeKan Desktop from the native board](https://github.com/wekan/wene/commit/df1aac2eb35f9e4ef0ca825d53606f7d45559184).
   Choose a local port, start or stop the read-only HTTP view and switch back
   to Kanban. Both DAT and SQLite builds support these controls. Thanks to xet7.
